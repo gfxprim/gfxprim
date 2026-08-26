@@ -348,6 +348,26 @@ gp_pixel_type gp_pixel_rgb_match(gp_pixel rmask, gp_pixel gmask,
  * @return Either valid #gp_pixel_type or GP_PIXEL_UNKNOWN.
  */
 
+/**
+ * @brief Maps a pixel type to the closest pixel type with an alpha channel.
+ *
+ * Which is the pixel type to draw into when the drawing has transparent parts
+ * and the result has to end up on a display that has no alpha channel: the
+ * display pixel type would lose them, while a deeper one would only have to be
+ * dithered down afterwards.
+ *
+ * A grayscale maps to the gray with alpha of the same channel size, e.g. G2 to
+ * GA22. Anything RGB maps to RGBA8888, which is the only RGB pixel type with
+ * an alpha channel. A pixel type that has an alpha channel already is returned
+ * unchanged.
+ *
+ * @param pixel_type A pixel type.
+ * @return A pixel type with an alpha channel or GP_PIXEL_UNKNOWN if there is
+ *         none, which is the case for the palette and CMYK pixel types and for
+ *         G16, there being no GA1616.
+ */
+gp_pixel_type gp_pixel_type_with_alpha(gp_pixel_type pixel_type);
+
 gp_pixel_type gp_pixel_rgb_lookup(uint32_t rsize, uint32_t roff,
                                   uint32_t gsize, uint32_t goff,
 			          uint32_t bsize, uint32_t boff,

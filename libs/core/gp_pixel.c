@@ -203,3 +203,39 @@ gp_pixel gp_pixel_chans_add(gp_pixel_type pixel_type, gp_pixel pixel, int add)
 {
 	GP_FN_RET_PER_PIXELTYPE(GP_PIXEL_CHANS_ADD, pixel_type, pixel, add);
 }
+
+gp_pixel_type gp_pixel_type_with_alpha(gp_pixel_type pixel_type)
+{
+	const gp_pixel_type_desc *desc = gp_pixel_desc(pixel_type);
+
+	if (gp_pixel_desc_has_alpha(desc))
+		return pixel_type;
+
+	/* The only RGB pixel type with an alpha channel, there is no RGBA5658. */
+	if (desc->flags == GP_PIXEL_IS_RGB)
+		return GP_PIXEL_RGBA8888;
+
+	if (desc->flags != GP_PIXEL_IS_GRAY)
+		return GP_PIXEL_UNKNOWN;
+
+	switch (gp_pixel_desc_channel_size(desc, 'V')) {
+#ifdef GP_PIXEL_GA11
+	case 1:
+		return GP_PIXEL_GA11;
+#endif
+#ifdef GP_PIXEL_GA22
+	case 2:
+		return GP_PIXEL_GA22;
+#endif
+#ifdef GP_PIXEL_GA44
+	case 4:
+		return GP_PIXEL_GA44;
+#endif
+#ifdef GP_PIXEL_GA88
+	case 8:
+		return GP_PIXEL_GA88;
+#endif
+	default:
+		return GP_PIXEL_UNKNOWN;
+	}
+}
