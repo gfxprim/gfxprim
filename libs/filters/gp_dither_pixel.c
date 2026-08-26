@@ -28,29 +28,13 @@ static inline int channel_needs_dither(const gp_pixel_type_desc *ptd_in,
  */
 static inline gp_pixel_type ensure_gray_alpha(const gp_pixel_type_desc *ptd_out)
 {
-	if (gp_pixel_desc_has_alpha(ptd_out))
-		return gp_pixel_desc_pixel_type(ptd_out);
+	gp_pixel_type out = gp_pixel_desc_pixel_type(ptd_out);
+	gp_pixel_type with_alpha = gp_pixel_type_with_alpha(out);
 
-	switch (gp_pixel_desc_channel_size(ptd_out, 'V')) {
-#ifdef GP_PIXEL_GA11
-	case 1:
-		return GP_PIXEL_GA11;
-#endif
-#ifdef GP_PIXEL_GA22
-	case 2:
-		return GP_PIXEL_GA22;
-#endif
-#ifdef GP_PIXEL_GA44
-	case 4:
-		return GP_PIXEL_GA44;
-#endif
-#ifdef GP_PIXEL_GA88
-	case 8:
-		return GP_PIXEL_GA88;
-#endif
-	default:
-		return gp_pixel_desc_pixel_type(ptd_out);
-	}
+	if (with_alpha == GP_PIXEL_UNKNOWN)
+		return out;
+
+	return with_alpha;
 }
 
 static inline gp_pixel dither_to_gray(const gp_pixel_type_desc *ptd_in,
