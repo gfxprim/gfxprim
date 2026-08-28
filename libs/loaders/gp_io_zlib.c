@@ -193,7 +193,7 @@ int gp_io_zlib_reset(gp_io *io, gp_io *sub_io, size_t comp_size)
 	return zlib_reset(priv);
 }
 
-gp_io *gp_io_zlib(gp_io *io, size_t comp_size)
+static gp_io *zlib_io_init(gp_io *io, size_t comp_size, int window_bits)
 {
 	gp_io *new = malloc(sizeof(gp_io) + sizeof(struct priv));
 	struct priv *priv;
@@ -220,7 +220,7 @@ gp_io *gp_io_zlib(gp_io *io, size_t comp_size)
 	priv->strm.avail_in = 0;
 	priv->strm.next_in = Z_NULL;
 
-	ret = inflateInit2(&priv->strm, -15);
+	ret = inflateInit2(&priv->strm, window_bits);
 	if (ret != Z_OK) {
 		//TODO better err and message
 		GP_DEBUG(1, "inflateInit() failed: %i", ret);
@@ -242,9 +242,25 @@ err1:
 	return NULL;
 }
 
+gp_io *gp_io_zlib(gp_io *io, size_t comp_size)
+{
+	return zlib_io_init(io, comp_size, -15);
+}
+
+gp_io *gp_io_gzip(gp_io *io, size_t comp_size)
+{
+	return zlib_io_init(io, comp_size, 31);
+}
+
 #else
 
 gp_io *gp_io_zlib(gp_io *io, size_t comp_size)
+{
+	errno = ENOSYS;
+	return NULL;
+}
+
+gp_io *gp_io_gzip(gp_io *io, size_t comp_size)
 {
 	errno = ENOSYS;
 	return NULL;

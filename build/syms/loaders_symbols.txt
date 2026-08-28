@@ -18,6 +18,7 @@ gp_init_zip
 gp_io_file
 gp_io_fill
 gp_io_flush
+gp_io_gzip
 gp_io_mark
 gp_io_mem
 gp_io_printf

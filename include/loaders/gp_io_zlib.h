@@ -26,6 +26,21 @@
 gp_io *gp_io_zlib(gp_io *io, size_t comp_size);
 
 /**
+ * @brief Creates a gzip inflate stream on the top of the existing I/O stream.
+ *
+ * The same as gp_io_zlib() but for a gzip stream, i.e. with the gzip header
+ * and trailer around the deflate data, which is what a .gz file is.
+ *
+ * @param io An I/O.
+ * @param comp_size The size of the compressed data in the I/O. The library
+ *                  will not attempt to read more bytes than this. Setting
+ *                  comp_bytes to 0 means unlimited.
+ * @return A newly allocated and initialize zlib I/O or NULL in a case of a
+ *         failure and errno is set.
+ */
+gp_io *gp_io_gzip(gp_io *io, size_t comp_size);
+
+/**
  * @brief Repurposes existing Zlib stream for a new decompression.
  *
  * @param io An I/O.
