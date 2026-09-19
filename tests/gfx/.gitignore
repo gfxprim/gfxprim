@@ -4,7 +4,9 @@ circle_seg
 ellipse
 fill_circle
 fill_ellipse
+fill_path
 pattern
+blend_path
 line_blend.gen
 fill_rect
 hline

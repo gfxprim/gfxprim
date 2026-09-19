@@ -14,6 +14,7 @@ ellipse
 fill_ellipse
 circle_seg
 polygon
+fill_path
 pattern
 fill_rect
 
