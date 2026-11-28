@@ -42,6 +42,28 @@ static inline gp_pixel gp_blend_pixel_{{ pt.name }}(gp_pixel src, gp_pixel dst)
 	if (sa == {{ A.C_max }})
 		return src;
 
+	if (!da)
+		return src;
+
+	/*
+	 * An opaque destination stays opaque and the weights add up to the
+	 * alpha maximum squared, which makes the divisor a constant and saves
+	 * the divisions.
+	 */
+	if (da == {{ A.C_max }}) {
+		sw = sa * {{ A.C_max }};
+		dw = {{ A.C_max }} * ({{ A.C_max }} - sa);
+
+@         for c in pt.chanslist:
+@             if not c.is_alpha:
+		{{ c.name }} = (GP_PIXEL_GET_{{ c.name }}_{{ pt.name }}(src) * sw +
+		     GP_PIXEL_GET_{{ c.name }}_{{ pt.name }}(dst) * dw +
+		     {{ hex(A.max * A.max // 2) }}) / {{ hex(A.max * A.max) }};
+@         end
+
+		return GP_PIXEL_CREATE_{{ pt.name }}({{ ', '.join(A.C_max if c == 'A' else c for c in pt.chan_names) }});
+	}
+
 	/*
 	 * The weights of the source and of what is left of the destination once
 	 * the source has covered it, both scaled by the alpha maximum so that
