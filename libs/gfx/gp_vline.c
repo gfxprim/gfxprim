@@ -73,3 +73,30 @@ void gp_vline_xyh(gp_pixmap *pixmap, gp_coord x, gp_coord y, gp_size h,
 
 	gp_vline_xyy(pixmap, x, y, y + h - 1, pixel);
 }
+
+void gp_vline_blend_xyy(gp_pixmap *pixmap, gp_coord x, gp_coord y0,
+                        gp_coord y1, gp_pixel pixel)
+{
+	GP_CHECK_PIXMAP(pixmap);
+
+	if (pixmap->axes_swap) {
+		GP_TRANSFORM_Y(pixmap, x);
+		GP_TRANSFORM_X(pixmap, y0);
+		GP_TRANSFORM_X(pixmap, y1);
+		gp_hline_blend_raw(pixmap, y0, y1, x, pixel);
+	} else {
+		GP_TRANSFORM_X(pixmap, x);
+		GP_TRANSFORM_Y(pixmap, y0);
+		GP_TRANSFORM_Y(pixmap, y1);
+		gp_vline_blend_raw(pixmap, x, y0, y1, pixel);
+	}
+}
+
+void gp_vline_blend_xyh(gp_pixmap *pixmap, gp_coord x, gp_coord y, gp_size h,
+                        gp_pixel pixel)
+{
+	if (h == 0)
+		return;
+
+	gp_vline_blend_xyy(pixmap, x, y, y + h - 1, pixel);
+}

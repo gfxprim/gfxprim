@@ -3,6 +3,7 @@
 api_coverage.gen
 
 hline
+line_blend.gen
 vline
 line
 line_th

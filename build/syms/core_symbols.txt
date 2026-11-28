@@ -169,6 +169,10 @@ gp_heap_ins_
 gp_histogram_alloc
 gp_histogram_channel_by_name
 gp_histogram_free
+gp_hline_blend_xxy
+gp_hline_blend_xxy_raw
+gp_hline_blend_xyw
+gp_hline_blend_xyw_raw
 gp_hline_raw_16BPP
 gp_hline_raw_18BPP_DB
 gp_hline_raw_1BPP_DB
@@ -380,6 +384,10 @@ gp_vec_resize
 gp_vec_shrink
 gp_vec_shrink_
 gp_vec_vprintf
+gp_vline_blend_xyh
+gp_vline_blend_xyh_raw
+gp_vline_blend_xyy
+gp_vline_blend_xyy_raw
 gp_vline_raw_16BPP
 gp_vline_raw_16BPP_clip
 gp_vline_raw_18BPP_DB

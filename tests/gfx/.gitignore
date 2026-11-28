@@ -5,6 +5,7 @@ ellipse
 fill_circle
 fill_ellipse
 pattern
+line_blend.gen
 fill_rect
 hline
 line
