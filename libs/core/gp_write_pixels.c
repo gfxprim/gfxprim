@@ -570,7 +570,7 @@ void gp_write_pixels_8BPP(void *start, size_t count, unsigned int value)
 
 void gp_write_pixels_16BPP(void *start, size_t count, unsigned int value)
 {
-	uint16_t *p = (uint16_t *) start;
+	gp_px16 *p = (gp_px16 *) start;
 	size_t i;
 
 	/* Write as much pixels as possible in 4-pixel blocks. */
@@ -639,7 +639,7 @@ void gp_write_pixels_24BPP(void *start, size_t count, unsigned int value)
 	uint8_t b = (value >> 8) & 0xff;
 	uint8_t c = (value >> 16) & 0xff;
 
-	uint32_t *p;
+	gp_px32 *p;
 	uint32_t block[3];
 
 	/*
@@ -667,14 +667,14 @@ void gp_write_pixels_24BPP(void *start, size_t count, unsigned int value)
 		block[0] = abca;
 		block[1] = bcab;
 		block[2] = cabc;
-		p = (uint32_t *) bytep;
+		p = (gp_px32 *) bytep;
 		break;
 	case 3:
 		bytep[0] = a;
 		block[0] = bcab;
 		block[1] = cabc;
 		block[2] = abca;
-		p = (uint32_t *)(bytep + 1);
+		p = (gp_px32 *)(bytep + 1);
 		break;
 	case 2:
 		bytep[0] = a;
@@ -682,7 +682,7 @@ void gp_write_pixels_24BPP(void *start, size_t count, unsigned int value)
 		block[0] = cabc;
 		block[1] = abca;
 		block[2] = bcab;
-		p = (uint32_t *)(bytep + 2);
+		p = (gp_px32 *)(bytep + 2);
 		break;
 	case 1:
 		bytep[0] = a;
@@ -691,7 +691,7 @@ void gp_write_pixels_24BPP(void *start, size_t count, unsigned int value)
 		block[0] = abca;
 		block[1] = bcab;
 		block[2] = cabc;
-		p = (uint32_t *)(bytep + 3);
+		p = (gp_px32 *)(bytep + 3);
 		i--;
 		break;
 	}
@@ -749,7 +749,7 @@ void gp_write_pixels_32BPP(void *start, size_t count, unsigned int value)
 	 * on AMD Phenom CPU.)
 	 */
 
-	uint32_t *p = (uint32_t *) start;
+	gp_px32 *p = (gp_px32 *) start;
 	size_t i = count;
 	while (i >= 4) {
 		p[0] = value;

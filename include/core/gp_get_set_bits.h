@@ -24,6 +24,14 @@
 #ifndef CORE_GP_GET_SET_BITS_H
 #define CORE_GP_GET_SET_BITS_H
 
+#include <core/gp_get_set_bytes.h>
+
+/*
+ * Reads byte i of buf as an uint32_t, see gp_px8 for why the pixels are
+ * accessed through it.
+ */
+#define GP_PX8_GET(buf, i) ((uint32_t)((gp_px8 *)(buf))[i])
+
 /**
  * @brief Helper macros to read parts of words
  *
@@ -49,10 +57,10 @@
  */
 #define GP_GET_BITS4_LE(offset, len, buf) ({ \
 	uint32_t v;                          \
-	v  = ((uint8_t *)buf)[0];            \
-	v |= ((uint8_t *)buf)[1]<<8;         \
-	v |= ((uint8_t *)buf)[2]<<16;        \
-	v |= ((uint8_t *)buf)[3]<<24;        \
+	v  = GP_PX8_GET(buf, 0);             \
+	v |= GP_PX8_GET(buf, 1)<<8;          \
+	v |= GP_PX8_GET(buf, 2)<<16;         \
+	v |= GP_PX8_GET(buf, 3)<<24;         \
                                              \
 	GP_GET_BITS(offset, len, v);         \
 })
@@ -68,10 +76,10 @@
  */
 #define GP_GET_BITS4_BE(offset, len, buf) ({ \
 	uint32_t v;                          \
-	v  = ((uint8_t *)buf)[3];            \
-	v |= ((uint8_t *)buf)[2]<<8;         \
-	v |= ((uint8_t *)buf)[1]<<16;        \
-	v |= ((uint8_t *)buf)[0]<<24;        \
+	v  = GP_PX8_GET(buf, 3);             \
+	v |= GP_PX8_GET(buf, 2)<<8;          \
+	v |= GP_PX8_GET(buf, 1)<<16;         \
+	v |= GP_PX8_GET(buf, 0)<<24;         \
                                              \
 	GP_GET_BITS(offset, len, v);         \
 })
@@ -87,9 +95,9 @@
  */
 #define GP_GET_BITS3_LE(offset, len, buf) ({ \
 	uint32_t v;                          \
-	v  = ((uint8_t *)buf)[0];            \
-	v |= ((uint8_t *)buf)[1]<<8;         \
-	v |= ((uint8_t *)buf)[2]<<16;        \
+	v  = GP_PX8_GET(buf, 0);             \
+	v |= GP_PX8_GET(buf, 1)<<8;          \
+	v |= GP_PX8_GET(buf, 2)<<16;         \
                                              \
 	GP_GET_BITS(offset, len, v);         \
 })
@@ -105,9 +113,9 @@
  */
 #define GP_GET_BITS3_BE(offset, len, buf) ({ \
 	uint32_t v;                          \
-	v  = ((uint8_t *)buf)[2];            \
-	v |= ((uint8_t *)buf)[1]<<8;         \
-	v |= ((uint8_t *)buf)[0]<<16;        \
+	v  = GP_PX8_GET(buf, 2);             \
+	v |= GP_PX8_GET(buf, 1)<<8;          \
+	v |= GP_PX8_GET(buf, 0)<<16;         \
                                              \
 	GP_GET_BITS(offset, len, v);         \
 })
@@ -123,8 +131,8 @@
  */
 #define GP_GET_BITS2_LE(offset, len, buf) ({ \
 	uint16_t v;                          \
-	v  = ((uint8_t *)buf)[0];            \
-	v |= ((uint8_t *)buf)[1]<<8;         \
+	v  = GP_PX8_GET(buf, 0);             \
+	v |= GP_PX8_GET(buf, 1)<<8;          \
                                              \
 	GP_GET_BITS(offset, len, v);         \
 })
@@ -140,8 +148,8 @@
  */
 #define GP_GET_BITS2_BE(offset, len, buf) ({ \
 	uint16_t v;                          \
-	v  = ((uint8_t *)buf)[1];            \
-	v |= ((uint8_t *)buf)[0]<<8;         \
+	v  = GP_PX8_GET(buf, 1);             \
+	v |= GP_PX8_GET(buf, 0)<<8;          \
                                              \
 	GP_GET_BITS(offset, len, v);         \
 })
@@ -157,7 +165,7 @@
  */
 #define GP_GET_BITS1(offset, len, buf) ({ \
 	uint8_t v;                        \
-	v = ((uint8_t *)buf)[0];          \
+	v = GP_PX8_GET(buf, 0);           \
                                           \
 	GP_GET_BITS(offset, len, v);      \
 })
@@ -203,9 +211,9 @@
  * @param val A value to be written.
  */
 #define GP_SET_BITS1(offset, len, dest, val) do { \
-	uint8_t v = ((uint8_t *)dest)[0];         \
+	uint8_t v = GP_PX8_GET(dest, 0);          \
 	GP_SET_BITS(offset, len, v, val);         \
-	((uint8_t *)dest)[0] = v;                 \
+	((gp_px8 *)dest)[0] = v;                  \
 } while (0)
 
 /**
@@ -221,13 +229,13 @@
  */
 #define GP_SET_BITS2_LE(offset, len, dest, val) do { \
 	uint16_t v;                                  \
-	v  = ((uint8_t *)dest)[0];                   \
-	v |= ((uint8_t *)dest)[1]<<8;                \
+	v  = GP_PX8_GET(dest, 0);                    \
+	v |= GP_PX8_GET(dest, 1)<<8;                 \
 	                                             \
 	GP_SET_BITS(offset, len, v, val);            \
 	                                             \
-	((uint8_t *)dest)[0] = 0xff & v;             \
-	((uint8_t *)dest)[1] = 0xff & (v >> 8);      \
+	((gp_px8 *)dest)[0] = 0xff & v;              \
+	((gp_px8 *)dest)[1] = 0xff & (v >> 8);       \
 } while (0)
 
 /**
@@ -243,13 +251,13 @@
  */
 #define GP_SET_BITS2_BE(offset, len, dest, val) do { \
 	uint16_t v;                                  \
-	v  = ((uint8_t *)dest)[1];                   \
-	v |= ((uint8_t *)dest)[0]<<8;                \
+	v  = GP_PX8_GET(dest, 1);                    \
+	v |= GP_PX8_GET(dest, 0)<<8;                 \
 	                                             \
 	GP_SET_BITS(offset, len, v, val);            \
 	                                             \
-	((uint8_t *)dest)[1] = 0xff & v;             \
-	((uint8_t *)dest)[0] = 0xff & (v >> 8);      \
+	((gp_px8 *)dest)[1] = 0xff & v;              \
+	((gp_px8 *)dest)[0] = 0xff & (v >> 8);       \
 } while (0)
 
 /**
@@ -265,15 +273,15 @@
  */
 #define GP_SET_BITS3_LE(offset, len, dest, val) do { \
 	uint32_t v;                                  \
-	v  = ((uint8_t *)dest)[0];                   \
-	v |= ((uint8_t *)dest)[1]<<8;                \
-	v |= ((uint8_t *)dest)[2]<<16;               \
+	v  = GP_PX8_GET(dest, 0);                    \
+	v |= GP_PX8_GET(dest, 1)<<8;                 \
+	v |= GP_PX8_GET(dest, 2)<<16;                \
 	                                             \
 	GP_SET_BITS(offset, len, v, val);            \
 	                                             \
-	((uint8_t *)dest)[0] = 0xff & v;             \
-	((uint8_t *)dest)[1] = 0xff & (v >> 8);      \
-	((uint8_t *)dest)[2] = 0xff & (v >> 16);     \
+	((gp_px8 *)dest)[0] = 0xff & v;              \
+	((gp_px8 *)dest)[1] = 0xff & (v >> 8);       \
+	((gp_px8 *)dest)[2] = 0xff & (v >> 16);      \
 } while (0)
 
 /**
@@ -289,15 +297,15 @@
  */
 #define GP_SET_BITS3_BE(offset, len, dest, val) do { \
 	uint32_t v;                                  \
-	v  = ((uint8_t *)dest)[2];                   \
-	v |= ((uint8_t *)dest)[1]<<8;                \
-	v |= ((uint8_t *)dest)[0]<<16;               \
+	v  = GP_PX8_GET(dest, 2);                    \
+	v |= GP_PX8_GET(dest, 1)<<8;                 \
+	v |= GP_PX8_GET(dest, 0)<<16;                \
 	                                             \
 	GP_SET_BITS(offset, len, v, val);            \
 	                                             \
-	((uint8_t *)dest)[2] = 0xff & v;             \
-	((uint8_t *)dest)[1] = 0xff & (v >> 8);      \
-	((uint8_t *)dest)[0] = 0xff & (v >> 16);     \
+	((gp_px8 *)dest)[2] = 0xff & v;              \
+	((gp_px8 *)dest)[1] = 0xff & (v >> 8);       \
+	((gp_px8 *)dest)[0] = 0xff & (v >> 16);      \
 } while (0)
 
 /**
@@ -313,17 +321,17 @@
  */
 #define GP_SET_BITS4_LE(offset, len, dest, val) do { \
 	uint32_t v;                                  \
-	v  = ((uint8_t *)dest)[0];                   \
-	v |= ((uint8_t *)dest)[1]<<8;                \
-	v |= ((uint8_t *)dest)[2]<<16;               \
-	v |= ((uint8_t *)dest)[3]<<24;               \
+	v  = GP_PX8_GET(dest, 0);                    \
+	v |= GP_PX8_GET(dest, 1)<<8;                 \
+	v |= GP_PX8_GET(dest, 2)<<16;                \
+	v |= GP_PX8_GET(dest, 3)<<24;                \
 	                                             \
 	GP_SET_BITS(offset, len, v, val);            \
 	                                             \
-	((uint8_t *)dest)[0] = 0xff & v;             \
-	((uint8_t *)dest)[1] = 0xff & (v >> 8);      \
-	((uint8_t *)dest)[2] = 0xff & (v >> 16);     \
-	((uint8_t *)dest)[3] = 0xff & (v >> 24);     \
+	((gp_px8 *)dest)[0] = 0xff & v;              \
+	((gp_px8 *)dest)[1] = 0xff & (v >> 8);       \
+	((gp_px8 *)dest)[2] = 0xff & (v >> 16);      \
+	((gp_px8 *)dest)[3] = 0xff & (v >> 24);      \
 } while (0)
 
 /**
@@ -339,17 +347,17 @@
  */
 #define GP_SET_BITS4_BE(offset, len, dest, val) do { \
 	uint32_t v;                                  \
-	v  = ((uint8_t *)dest)[3];                   \
-	v |= ((uint8_t *)dest)[2]<<8;                \
-	v |= ((uint8_t *)dest)[1]<<16;               \
-	v |= ((uint8_t *)dest)[0]<<24;               \
+	v  = GP_PX8_GET(dest, 3);                    \
+	v |= GP_PX8_GET(dest, 2)<<8;                 \
+	v |= GP_PX8_GET(dest, 1)<<16;                \
+	v |= GP_PX8_GET(dest, 0)<<24;                \
 	                                             \
 	GP_SET_BITS(offset, len, v, val);            \
 	                                             \
-	((uint8_t *)dest)[3] = 0xff & v;             \
-	((uint8_t *)dest)[2] = 0xff & (v >> 8);      \
-	((uint8_t *)dest)[1] = 0xff & (v >> 16);     \
-	((uint8_t *)dest)[0] = 0xff & (v >> 24);     \
+	((gp_px8 *)dest)[3] = 0xff & v;              \
+	((gp_px8 *)dest)[2] = 0xff & (v >> 8);       \
+	((gp_px8 *)dest)[1] = 0xff & (v >> 16);      \
+	((gp_px8 *)dest)[0] = 0xff & (v >> 24);      \
 } while (0)
 
 #endif /* CORE_GP_GET_SET_BITS_H */
