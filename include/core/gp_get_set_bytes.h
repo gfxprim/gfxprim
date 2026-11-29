@@ -128,7 +128,7 @@
 #if __BYTE_ORDER == __BIG_ENDIAN
 # define GP_GET_BYTES4_BE(src) *((uint32_t *)src)
 #else
-# define GP_GET_BYTES4_BE(src) GP_SWAP_BYTES4(*((uint16_t *)(src)))
+# define GP_GET_BYTES4_BE(src) GP_SWAP_BYTES4(*((uint32_t *)(src)))
 #endif
 
 /**
@@ -155,7 +155,7 @@
 #if __BYTE_ORDER == __LITTLE_ENDIAN
 # define GP_GET_BYTES4_LE(src) *((uint32_t *)src)
 #else
-# define GP_GET_BYTES4_LE(src) GP_SWAP_BYTES4(*((uint16_t *)(src)))
+# define GP_GET_BYTES4_LE(src) GP_SWAP_BYTES4(*((uint32_t *)(src)))
 #endif
 
 /**
