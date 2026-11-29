@@ -53,7 +53,7 @@ struct gp_pixmap {
 	 *
 	 * The offset is ignored for byte aligned pixels.
 	 */
-	uint8_t offset;
+	uint32_t offset;
 
 	/**
 	 * @brief A pixel format.
