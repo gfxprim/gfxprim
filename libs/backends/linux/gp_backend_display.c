@@ -65,10 +65,9 @@ const struct gp_backend_display_model gp_backend_display_models[] = {
 };
 
 gp_backend *gp_waveshare_7_5_v2_init(const char *conn_id);
-gp_backend *gp_waveshare_3_7_init(const char *conn_id);
-gp_backend *gp_weact_2_13_init(const char *conn_id);
 
-gp_backend *gp_ssd16xx_init(const char *conn_id, unsigned int w, unsigned int h, int dpi);
+gp_backend *gp_ssd1677_init(const char *conn_id, unsigned int w, unsigned int h, int dpi);
+gp_backend *gp_ssd1680_init(const char *conn_id, unsigned int w, unsigned int h, int dpi);
 
 gp_backend *gp_st7565_init(const char *conn_id, unsigned int dpi);
 
@@ -97,13 +96,13 @@ gp_backend *gp_backend_display_init(const struct gp_backend_display_opts *opts)
 		ret = gp_waveshare_7_5_v2_init(conn_id);
 	break;
 	case GP_WAVESHARE_3_7:
-		ret = gp_waveshare_3_7_init(conn_id);
+		ret = gp_ssd1677_init(conn_id, 280, 480, 150);
 	break;
 	case GP_WEACT_2_13_BW:
-		ret = gp_ssd16xx_init(conn_id, 122, 250, 130);
+		ret = gp_ssd1680_init(conn_id, 122, 250, 130);
 	break;
 	case GP_WEACT_2_9_BW:
-		ret = gp_ssd16xx_init(conn_id, 128, 296, 125);
+		ret = gp_ssd1680_init(conn_id, 128, 296, 125);
 	break;
 	case GP_GMG12864:
 		ret = gp_st7565_init(conn_id, 67);

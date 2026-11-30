@@ -58,10 +58,8 @@ gp_spi_open
 gp_spi_transfer
 gp_spi_write
 gp_st7565_init
-gp_waveshare_3_7_init
 gp_waveshare_7_5_v2_init
 gp_wayland_init
-gp_weact_2_13_init
 gp_x11_init
 gp_xcb_init
 gp_linux_backlight_inc
@@ -76,6 +74,7 @@ gp_display_spi_cmd_data
 gp_display_st77xx_init
 gp_spi_send
 gp_st75256_init
-gp_ssd16xx_init
+gp_ssd1677_init
+gp_ssd1680_init
 gp_gpio_edge_read
 gp_backend_ev_get

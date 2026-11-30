@@ -13,8 +13,16 @@
 #ifndef GP_SSD16XX_H
 #define GP_SSD16XX_H
 
+/*
+ * Both SSD1677 and SSD1680 datasheets specify 20MHz maximum for SPI write.
+ *
+ * We run at twice that, which halves the time needed to send a frame and
+ * seems to work reliably on the WaveShare 3.7 and WeAct 2.9.
+ */
+#define SSD16XX_SPI_SPEED_HZ 40000000
+
 #define SSD1677_LUT_SIZE 105
-#define SSD168X_LUT_SIZE 150
+#define SSD1680_LUT_SIZE 153
 
 /*
  * SSD16XX e-ink driver constants
@@ -32,6 +40,20 @@ enum ssd16xx_cmds {
 	 * 0x04 - swaps order or gates even first, odd second
 	 */
 	SSD16XX_DOC = 0x01,
+
+	/*
+	 * Gate driving voltage (VGH)
+	 *
+	 * 0x00 - 20V (default)
+	 */
+	SSD16XX_GDV = 0x03,
+
+	/*
+	 * Source driving voltage
+	 *
+	 * Three bytes VSH1, VSH2, VSL
+	 */
+	SSD16XX_SDV = 0x04,
 
 	/*
 	 * Booster soft start
@@ -123,9 +145,16 @@ enum ssd16xx_cmds {
 	 * Write LUT table.
 	 *
 	 * ssd1677 - 105 bytes
-	 * ssd168x - 150 bytes
+	 * ssd1680 - 153 bytes
 	 */
 	SSD16XX_WRITE_LUT = 0x32,
+
+	/*
+	 * VCOM DC level
+	 *
+	 * If wrong all pixels are driven with a DC offset.
+	 */
+	SSD16XX_VCOM = 0x2c,
 
 	/*
 	 * Write Register for Display Option
@@ -140,6 +169,14 @@ enum ssd16xx_cmds {
 	 * Default 0xc0 - HiZ (does not update border)
 	 */
 	SSD16XX_BWC = 0x3c,
+
+	/*
+	 * End option (EOPT)
+	 *
+	 * 0x22 normal
+	 * 0x07 keep source output level until power off
+	 */
+	SSD16XX_EOPT = 0x3f,
 
 	/*
 	 * Set X RAM start/end
@@ -158,11 +195,6 @@ enum ssd16xx_cmds {
 	 * Default 0x000 - 0x2a7
 	 */
 	SSD16XX_YRAM_RANGE = 0x45,
-
-	/* Fills RED RAM with pattern */
-	SSD16XX_CLR_RED_RAM = 0x46,
-	/* Fills B/W RAM with pattern */
-	SSD16XX_CLR_BW_RAM = 0x47,
 
 	/*
 	 * Set X RAM address counter initial value.
