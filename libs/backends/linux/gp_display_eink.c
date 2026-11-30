@@ -7,6 +7,14 @@
 #include <core/gp_debug.h>
 #include "gp_display_eink.h"
 
+/*
+ * How long has to be the display idle before we do the full refresh.
+ *
+ * The full refresh is done if there was at least one partial refresh since
+ * the last full one.
+ */
+#define EINK_IDLE_MS 5000
+
 static pthread_mutex_t repaint_lock = PTHREAD_MUTEX_INITIALIZER;
 
 static int can_start_repaint(gp_backend *backend)
@@ -19,6 +27,8 @@ static int can_start_repaint(gp_backend *backend)
 static void schedule_full_repaint(gp_backend *self)
 {
 	struct gp_display_eink *eink = GP_BACKEND_PRIV(self);
+
+	eink->full_done = 1;
 
 	if (can_start_repaint(self)) {
 		GP_DEBUG(4, "Starting full repaint");
@@ -33,24 +43,20 @@ static void schedule_full_repaint(gp_backend *self)
 	eink->do_part = 0;
 }
 
-static void gp_display_eink_update(gp_backend *self)
-{
-	pthread_mutex_lock(&repaint_lock);
-	schedule_full_repaint(self);
-	pthread_mutex_unlock(&repaint_lock);
-}
-
-static void gp_display_eink_update_rect(gp_backend *self, gp_coord x0, gp_coord y0, gp_coord x1, gp_coord y1)
+static void schedule_part_repaint(gp_backend *self, gp_coord x0, gp_coord y0, gp_coord x1, gp_coord y1)
 {
 	struct gp_display_eink *eink = GP_BACKEND_PRIV(self);
 
-	pthread_mutex_lock(&repaint_lock);
-
-	if (eink->part_cnt >= 5) {
-		eink->part_cnt = 0;
-		GP_DEBUG(4, "Five partial repaints in row, requesting full repaint");
+	/*
+	 * Partial refresh drives only pixels that differ from the previous
+	 * frame. The display keeps its image when powered off, so before the
+	 * first full refresh we do not know what the previous frame is and
+	 * leftovers from the previous run would never be erased.
+	 */
+	if (!eink->full_done) {
+		GP_DEBUG(4, "Display content unknown, requesting full repaint");
 		schedule_full_repaint(self);
-		goto unlock;
+		return;
 	}
 
 	if (can_start_repaint(self)) {
@@ -58,12 +64,12 @@ static void gp_display_eink_update_rect(gp_backend *self, gp_coord x0, gp_coord 
 		eink->part_cnt++;
 		eink->repaint_part_start(self, x0, y0, x1, y1);
 		eink->part_in_progress = 1;
-		goto unlock;
+		return;
 	}
 
 	if (eink->do_full) {
 		GP_DEBUG(4, "Full repaint already queued");
-		goto unlock;
+		return;
 	}
 
 	if (eink->do_part) {
@@ -80,7 +86,23 @@ static void gp_display_eink_update_rect(gp_backend *self, gp_coord x0, gp_coord 
 		eink->do_part = 1;
 		GP_DEBUG(4, "Queueing partial repaint");
 	}
-unlock:
+}
+
+/*
+ * The whole screen update is done as a partial refresh too, the flashing full
+ * refresh is done only when the display is idle, see idle_full_repaint().
+ */
+static void gp_display_eink_update(gp_backend *self)
+{
+	pthread_mutex_lock(&repaint_lock);
+	schedule_part_repaint(self, 0, 0, self->pixmap->w - 1, self->pixmap->h - 1);
+	pthread_mutex_unlock(&repaint_lock);
+}
+
+static void gp_display_eink_update_rect(gp_backend *self, gp_coord x0, gp_coord y0, gp_coord x1, gp_coord y1)
+{
+	pthread_mutex_lock(&repaint_lock);
+	schedule_part_repaint(self, x0, y0, x1, y1);
 	pthread_mutex_unlock(&repaint_lock);
 }
 
@@ -130,39 +152,88 @@ static enum gp_poll_event_ret flush_queued_repaints(gp_fd *self)
 
 	GP_DEBUG(4, "No repaint queued");
 
+	if (eink->part_cnt)
+		gp_backend_timer_reschedule(backend, &eink->idle_timer, EINK_IDLE_MS);
+
 unlock:
 	pthread_mutex_unlock(&repaint_lock);
 
 	return 0;
 }
 
+/*
+ * The timer is restarted each time a repaint finishes and there was a partial
+ * repaint since the last full one. If it expires and no repaint is in
+ * progress nothing was repainted for EINK_IDLE_MS.
+ */
+static uint32_t idle_full_repaint(gp_timer *self)
+{
+	gp_backend *backend = self->priv;
+	struct gp_display_eink *eink = GP_BACKEND_PRIV(backend);
+
+	pthread_mutex_lock(&repaint_lock);
+
+	if (eink->exitting)
+		goto unlock;
+
+	if (!can_start_repaint(backend))
+		goto unlock;
+
+	if (eink->part_cnt) {
+		GP_DEBUG(4, "Display is idle, starting full repaint");
+		schedule_full_repaint(backend);
+	}
+
+unlock:
+	pthread_mutex_unlock(&repaint_lock);
+
+	return GP_TIMER_STOP;
+}
+
+/*
+ * Polls until the repaint in progress, if any, is finished. The repaints that
+ * were queued are not started, since the exitting flag is set.
+ */
+static void wait_for_repaint(gp_backend *self)
+{
+	while (!can_start_repaint(self))
+		gp_poll_wait(&self->fds, 100);
+}
+
+/*
+ * On exit we do a full refresh if there was a partial refresh since the last
+ * full one, so that the image that is left on the display is clean. That also
+ * shows repaints that were queued and not started.
+ */
 static void eink_exit(gp_backend *self)
 {
 	struct gp_display_eink *eink = GP_BACKEND_PRIV(self);
 
+	gp_backend_timer_stop(self, &eink->idle_timer);
+
+	pthread_mutex_lock(&repaint_lock);
+	eink->exitting = 1;
+	pthread_mutex_unlock(&repaint_lock);
+
+	GP_DEBUG(4, "Waiting for repaint in progress to finish");
+	wait_for_repaint(self);
+
 	pthread_mutex_lock(&repaint_lock);
 
-	if (can_start_repaint(self)) {
-		GP_DEBUG(4, "No repaint in progress exitting");
-		eink->display_exit(self);
-		return;
+	if (eink->full_done && (eink->part_cnt || eink->do_part || eink->do_full)) {
+		GP_DEBUG(4, "Starting full repaint before exit");
+		eink->do_full = 0;
+		eink->do_part = 0;
+		eink->repaint_full_start(self);
+		eink->full_in_progress = 1;
 	}
-
-	GP_DEBUG(4, "Schedulling exit after repaint is finished and polling...");
-	eink->exitting = 1;
 
 	pthread_mutex_unlock(&repaint_lock);
 
-	/* poll for repaint events */
-	for (;;) {
-		gp_poll_wait(&self->fds, 0);
+	wait_for_repaint(self);
 
-		if (can_start_repaint(self)) {
-			GP_DEBUG(4, "Repaint finished, exitting...");
-			eink->display_exit(self);
-			return;
-		}
-	}
+	GP_DEBUG(4, "Exitting");
+	eink->display_exit(self);
 }
 
 void gp_display_eink_init(gp_backend *self)
@@ -171,6 +242,7 @@ void gp_display_eink_init(gp_backend *self)
 
 	eink->part_cnt = 0;
 	eink->exitting = 0;
+	eink->full_done = 0;
 
 	self->update = gp_display_eink_update;
 	self->update_rect = gp_display_eink_update_rect;
@@ -180,6 +252,12 @@ void gp_display_eink_init(gp_backend *self)
 		.fd = eink->spi.gpio_map->busy.fd,
 		.event = flush_queued_repaints,
 		.events = GP_POLLIN,
+		.priv = self,
+	};
+
+	eink->idle_timer = (gp_timer) {
+		.id = "E-ink idle full repaint",
+		.callback = idle_full_repaint,
 		.priv = self,
 	};
 

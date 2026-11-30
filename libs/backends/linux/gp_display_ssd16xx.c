@@ -472,8 +472,6 @@ gp_backend *gp_waveshare_3_7_init(const char *conn_id)
 
 	waveshare_3_7_init(&eink->spi);
 
-	eink->full_repaint_ms = 1000;
-	eink->part_repaint_ms = 500;
 	eink->repaint_full_start = repaint_full_start;
 	eink->repaint_full_finish = ssd16xx_repaint_finish;
 	eink->repaint_part_start = repaint_part_start;

@@ -170,6 +170,11 @@ static void repaint_part_start(gp_backend *self, gp_coord x0, gp_coord y0, gp_co
 	gp_display_spi_cmd(disp, UC8179_DRF);
 }
 
+/*
+ * The power is left on so that the next partial refresh starts faster, it's
+ * turned off at the end of the full refresh, which is done when the display
+ * is idle after partial refreshes.
+ */
 static void repaint_part_finish(gp_backend *self)
 {
 	struct gp_display_eink *eink = GP_BACKEND_PRIV(self);
@@ -177,10 +182,6 @@ static void repaint_part_finish(gp_backend *self)
 
 	/* Disable interrupt source */
 	gp_display_spi_busy_edge_set(spi, GP_GPIO_EDGE_NONE);
-
-	/* Power off and wait for ready */
-	gp_display_spi_cmd(spi, UC8179_POF);
-	gp_display_spi_wait_ready(spi, 1);
 }
 
 gp_backend *gp_waveshare_7_5_v2_init(const char *conn_id)
@@ -209,8 +210,6 @@ gp_backend *gp_waveshare_7_5_v2_init(const char *conn_id)
 
 	uc81xx_init(&eink->spi);
 
-	eink->full_repaint_ms = 2000;
-	eink->part_repaint_ms = 1000;
 	eink->repaint_full_start = repaint_full_start;
 	eink->repaint_full_finish = repaint_full_finish;
 	eink->repaint_part_start = repaint_part_start;

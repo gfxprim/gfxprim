@@ -12,10 +12,21 @@
  * while the display is busy, we queue and merge the area to be repainted and
  * send the request to the display only after the previous repaint finished.
  *
- * The code also manages partial vs full refreshes. Partial refreshes introduce
- * a bit of noise on the screen, so when several partial refreshes are
- * scheduled in a row we have to schedule a full refres as well to clean up
- * the display.
+ * The code also manages partial vs full refreshes. All repaints requested by
+ * the application, including the whole screen updates, are done as partial
+ * refreshes, which do not flash. The only exception is the first repaint,
+ * before that we do not know what is on the display, so it has to be a full
+ * refresh.
+ *
+ * Partial refreshes introduce a bit of noise on the screen and the pixels
+ * that were not changed fade a bit. The full refresh cleans that up, but it
+ * flashes the whole display, so we never do that in the middle of the
+ * application updates. Once there was a partial refresh we wait for the
+ * display to be idle for a while and do the full refresh then.
+ *
+ * The drivers leave the display powered on after a partial refresh, so that
+ * the next one starts faster, and power it off at the end of the full
+ * refresh.
  */
 
 #ifndef GP_DISPLAY_EINK_H
@@ -41,16 +52,17 @@ struct gp_display_eink {
 	 */
 	unsigned int part_cnt;
 
-	/* how long on average repaint takes */
-	unsigned int full_repaint_ms;
-	unsigned int part_repaint_ms;
-
 	/* flags */
 	unsigned int part_in_progress:1;
 	unsigned int full_in_progress:1;
 	unsigned int do_full:1;
 	unsigned int do_part:1;
 	unsigned int exitting:1;
+	/*
+	 * Set once a full refresh was started. Until then we do not know what
+	 * is on the display, it keeps the image from the previous run.
+	 */
+	unsigned int full_done:1;
 
 	/**
 	 * @brief Accumulated partial refresh area.
@@ -75,6 +87,11 @@ struct gp_display_eink {
 	void (*repaint_part_finish)(gp_backend *self);
 
 	void (*display_exit)(gp_backend *self);
+
+	/**
+	 * @brief Timer that expires when display was idle after a partial refresh.
+	 */
+	gp_timer idle_timer;
 };
 
 /**
