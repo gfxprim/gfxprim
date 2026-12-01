@@ -149,12 +149,24 @@ enum gp_backend_display_model_ids {
 	GP_ST7735_1_8,
 };
 
+/** @brief A display type. */
+enum gp_backend_display_type {
+	/** @brief An e-ink display. */
+	GP_DISPLAY_EINK,
+	/** @brief A grayscale or monochrome LCD display. */
+	GP_DISPLAY_LCD_GRAY,
+	/** @brief A color LCD display. */
+	GP_DISPLAY_LCD_RGB,
+};
+
 /** @brief A display model description.  */
 struct gp_backend_display_model {
 	/** @brief A human readable display name used as id. */
 	const char *name;
 	/** @brief A display description. */
 	const char *desc;
+	/** @brief A display type. */
+	enum gp_backend_display_type type;
 };
 
 /**
