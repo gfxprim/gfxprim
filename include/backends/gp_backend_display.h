@@ -16,6 +16,11 @@
  * display:$display_name string has to be passed to the display init function.
  * This is usually done on a commandline by passing the -b option.
  *
+ * E-ink displays do a flashing full refresh once the display was idle for a
+ * while after a partial refresh. The idle time defaults to 5 seconds and can
+ * be set to 1 to 10 seconds by appending the idle ms option, e.g.
+ * display:WeAct-2.9:idle=3000.
+ *
  * @attention In order to run display backends as a regular user the user has
  *            to be in the right groups that is gpio and for SPI displays spi
  *            group as well.
@@ -176,6 +181,30 @@ struct gp_backend_display_model {
 extern const struct gp_backend_display_model gp_backend_display_models[];
 
 /**
+ * @brief Options to be passed down to the display driver.
+ */
+struct gp_backend_display_opts {
+	/**
+	 * @brief E-ink idle full refresh timeout. Ignored on non e-ink drivers.
+	 */
+	unsigned int idle_ms;
+	/**
+	 * @brief Describes display coonection mapping.
+	 *
+	 * E.g. rpi-1 maps the SPI bus to /dev/spidev0.0 and GPIOs to be
+	 * compatible with most RPi display shileds.
+	 *
+	 * Passing NULL defaults to "rpi-1".
+	 */
+	const char *conn;
+
+	/**
+	 * @brief Display model.
+	 */
+	enum gp_backend_display_model_ids model;
+};
+
+/**
  * @brief Initializes a hardware display.
  *
  * @warning Using wrong display model or connecting it wrongly can damage your
@@ -188,6 +217,22 @@ extern const struct gp_backend_display_model gp_backend_display_models[];
  *
  * @return An initialized backend.
  */
-gp_backend *gp_backend_display_init(const char *conn, enum gp_backend_display_model_ids model);
+gp_backend *gp_backend_display_init(const struct gp_backend_display_opts *opts);
+
+/**
+ * @brief Initializes a display from the display init string after the display: prefix.
+ *
+ * The string looks like [conn=connection:]display_model[:option...].
+ *
+ * @warning Using wrong display model or connecting it wrongly can damage your
+ *          hardware!
+ *
+ * @params The backend init string without the "display:" prefix. The string is
+ *         modified while parsed. Passing help instead of the model or the
+ *         connection prints a list.
+ * @retrun A display backend or in a case of a failure NULL.
+ */
+gp_backend *gp_backend_display_init_params(char *params);
+
 
 #endif /* BACKENDS_GP_DISPLAY_H */

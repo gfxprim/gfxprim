@@ -5,15 +5,18 @@
 
 #include <string.h>
 #include <inttypes.h>
+#include <errno.h>
+#include <limits.h>
+#include <stdlib.h>
 
 #include <core/gp_core.h>
 #include <backends/gp_backend.h>
-#include <backends/gp_display.h>
-
 #include <backends/gp_display_st77xx.h>
 #include <backends/gp_display_st75256.h>
+#include <backends/gp_backend_display.h>
 
 #include "gp_display_conn.h"
+#include "gp_display_eink.h"
 
 const struct gp_backend_display_model gp_backend_display_models[] = {
 	[GP_WAVESHARE_7_5_V2] = {.name = "WaveShare-7.5-v2",
@@ -79,16 +82,17 @@ gp_backend *gp_st7565_init(const char *conn_id, unsigned int dpi);
 
 static gp_ev_queue event_queue;
 
-gp_backend *gp_backend_display_init(const char *conn_id, enum gp_backend_display_model_ids model)
+gp_backend *gp_backend_display_init(const struct gp_backend_display_opts *opts)
 {
 	gp_backend *ret = NULL;
+	const char *conn_id = opts->conn;
 
 	if (conn_id && !strcasecmp(conn_id, "help")) {
 		gp_display_conn_by_name(conn_id);
 		return NULL;
 	}
 
-	switch (model) {
+	switch (opts->model) {
 	case GP_WAVESHARE_7_5_V2:
 		ret = gp_waveshare_7_5_v2_init(conn_id);
 	break;
@@ -134,9 +138,12 @@ gp_backend *gp_backend_display_init(const char *conn_id, enum gp_backend_display
 		ret = gp_display_st77xx_init(conn_id, 128, 160, 0, 0, 115, 0);
 	break;
 	default:
-		GP_FATAL("Invalid model %i\n", model);
+		GP_FATAL("Invalid model %i\n", opts->model);
 		return NULL;
 	}
+
+	if (ret && opts && opts->idle_ms)
+		gp_display_eink_idle_ms_set(ret, opts->idle_ms);
 
 	if (ret) {
 		ret->event_queue = &event_queue;
@@ -149,4 +156,143 @@ gp_backend *gp_backend_display_init(const char *conn_id, enum gp_backend_display
 	}
 
 	return ret;
+}
+
+static char *next_param(char *params)
+{
+	char *sep = strchr(params, ':');
+
+	if (!sep)
+		return NULL;
+
+	*sep = 0;
+
+	return sep + 1;
+}
+
+static int parse_idle(const char *val, struct gp_backend_display_opts *opts)
+{
+	unsigned long idle_ms;
+	char *end;
+
+	if (*val < '0' || *val > '9')
+		goto err;
+
+	errno = 0;
+	idle_ms = strtoul(val, &end, 10);
+
+	if (*end || errno)
+		goto err;
+
+	if (idle_ms < GP_DISPLAY_EINK_IDLE_MS_MIN || idle_ms > GP_DISPLAY_EINK_IDLE_MS_MAX)
+		goto err;
+
+	opts->idle_ms = idle_ms;
+
+	return 0;
+err:
+	GP_WARN("Invalid display idle ms value '%s'", val);
+	return 1;
+}
+
+static int parse_opt(const char *opt, enum gp_backend_display_model_ids model,
+                     struct gp_backend_display_opts *opts)
+{
+	const char *name = gp_backend_display_models[model].name;
+
+	if (!strncasecmp(opt, "idle=", 5)) {
+		if (gp_backend_display_models[model].type != GP_DISPLAY_EINK) {
+			GP_WARN("Display '%s' is not e-ink, idle is not supported", name);
+			return 1;
+		}
+
+		return parse_idle(opt + 5, opts);
+	}
+
+	GP_WARN("Unknown display '%s' option '%s'", name, opt);
+	return 1;
+}
+
+static const char *type_to_name(enum gp_backend_display_type type)
+{
+	switch (type) {
+	case GP_DISPLAY_EINK:
+		return " e-ink  ";
+	case GP_DISPLAY_LCD_GRAY:
+		return "lcd-gray";
+	case GP_DISPLAY_LCD_RGB:
+		return "lcd-rgb ";
+	default:
+		return "invalid";
+	}
+}
+
+static void print_models(void)
+{
+	unsigned int i;
+
+	printf("   display model  |   type   | desc\n");
+	printf(" ----------------- ---------- ------\n");
+
+	for (i = 0; gp_backend_display_models[i].name; i++) {
+		printf(" %-16s | %s | %s\n",
+		       gp_backend_display_models[i].name,
+		       type_to_name(gp_backend_display_models[i].type),
+		       gp_backend_display_models[i].desc);
+	}
+
+	printf("\n");
+}
+
+gp_backend *gp_backend_display_init_params(char *params)
+{
+	struct gp_backend_display_opts opts = {};
+	const char *model_name;
+	unsigned int i;
+
+	if (params && !strcasecmp(params, "help")) {
+		print_models();
+		return NULL;
+	}
+
+	if (params && !strncasecmp(params, "conn=", 5)) {
+		opts.conn = params + 5;
+		params = next_param(params);
+
+		if (!strcasecmp(opts.conn, "help")) {
+			gp_display_conn_by_name(opts.conn);
+			return NULL;
+		}
+	}
+
+	if (!params || !*params) {
+		GP_WARN("Missing display model, pass help for a list");
+		return NULL;
+	}
+
+	model_name = params;
+	params = next_param(params);
+
+	for (i = 0; gp_backend_display_models[i].name; i++) {
+		if (!strcasecmp(gp_backend_display_models[i].name, model_name))
+			break;
+	}
+
+	if (!gp_backend_display_models[i].name) {
+		GP_WARN("Unknown display model '%s', pass help for a list", model_name);
+		return NULL;
+	}
+
+	opts.model = i;
+
+	while (params) {
+		const char *opt = params;
+
+		params = next_param(params);
+
+		if (parse_opt(opt, i, &opts))
+			return NULL;
+	}
+
+	return gp_backend_display_init(&opts);
 }

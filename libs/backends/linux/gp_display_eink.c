@@ -7,14 +7,6 @@
 #include <core/gp_debug.h>
 #include "gp_display_eink.h"
 
-/*
- * How long has to be the display idle before we do the full refresh.
- *
- * The full refresh is done if there was at least one partial refresh since
- * the last full one.
- */
-#define EINK_IDLE_MS 5000
-
 static pthread_mutex_t repaint_lock = PTHREAD_MUTEX_INITIALIZER;
 
 static int can_start_repaint(gp_backend *backend)
@@ -153,7 +145,7 @@ static enum gp_poll_event_ret flush_queued_repaints(gp_fd *self)
 	GP_DEBUG(4, "No repaint queued");
 
 	if (eink->part_cnt)
-		gp_backend_timer_reschedule(backend, &eink->idle_timer, EINK_IDLE_MS);
+		gp_backend_timer_reschedule(backend, &eink->idle_timer, eink->idle_ms);
 
 unlock:
 	pthread_mutex_unlock(&repaint_lock);
@@ -164,7 +156,7 @@ unlock:
 /*
  * The timer is restarted each time a repaint finishes and there was a partial
  * repaint since the last full one. If it expires and no repaint is in
- * progress nothing was repainted for EINK_IDLE_MS.
+ * progress nothing was repainted for eink->idle_ms.
  */
 static uint32_t idle_full_repaint(gp_timer *self)
 {
@@ -243,6 +235,7 @@ void gp_display_eink_init(gp_backend *self)
 	eink->part_cnt = 0;
 	eink->exitting = 0;
 	eink->full_done = 0;
+	eink->idle_ms = GP_DISPLAY_EINK_IDLE_MS_DEF;
 
 	self->update = gp_display_eink_update;
 	self->update_rect = gp_display_eink_update_rect;
@@ -262,4 +255,25 @@ void gp_display_eink_init(gp_backend *self)
 	};
 
 	gp_backend_poll_add(self, &eink->busy_fd);
+}
+
+void gp_display_eink_idle_ms_set(gp_backend *self, unsigned int idle_ms)
+{
+	struct gp_display_eink *eink = GP_BACKEND_PRIV(self);
+
+	if (idle_ms < GP_DISPLAY_EINK_IDLE_MS_MIN) {
+		GP_WARN("E-ink idle time %ums too short, using %ums",
+		        idle_ms, GP_DISPLAY_EINK_IDLE_MS_MIN);
+		idle_ms = GP_DISPLAY_EINK_IDLE_MS_MIN;
+	}
+
+	if (idle_ms > GP_DISPLAY_EINK_IDLE_MS_MAX) {
+		GP_WARN("E-ink idle time %ums too long, using %ums",
+		        idle_ms, GP_DISPLAY_EINK_IDLE_MS_MAX);
+		idle_ms = GP_DISPLAY_EINK_IDLE_MS_MAX;
+	}
+
+	GP_DEBUG(1, "E-ink idle full refresh after %ums", idle_ms);
+
+	eink->idle_ms = idle_ms;
 }

@@ -38,6 +38,17 @@
 
 #include "gp_display_spi.h"
 
+/*
+ * How long has to be the display idle before we do the full refresh, in
+ * seconds.
+ *
+ * The full refresh is done if there was at least one partial refresh since
+ * the last full one.
+ */
+#define GP_DISPLAY_EINK_IDLE_MS_MIN 1000
+#define GP_DISPLAY_EINK_IDLE_MS_MAX 10000
+#define GP_DISPLAY_EINK_IDLE_MS_DEF 5000
+
 /**
  * @brief An e-ink display.
  */
@@ -51,6 +62,11 @@ struct gp_display_eink {
 	 * @brief Partial refresh counter.
 	 */
 	unsigned int part_cnt;
+
+	/**
+	 * @brief How long has to be the display idle before the full refresh, in ms.
+	 */
+	unsigned int idle_ms;
 
 	/* flags */
 	unsigned int part_in_progress:1;
@@ -102,5 +118,17 @@ struct gp_display_eink {
  * @brief self An e-ink backend.
  */
 void gp_display_eink_init(gp_backend *self);
+
+/**
+ * @brief Sets how long has to be the display idle before the full refresh.
+ *
+ * Has to be called after gp_display_eink_init(), the default is
+ * GP_DISPLAY_EINK_IDLE_DEF_S.
+ *
+ * @param self An e-ink backend.
+ * @param idle_s The idle time in seconds, clamped to
+ *               [GP_DISPLAY_EINK_IDLE_MIN_S, GP_DISPLAY_EINK_IDLE_MAX_S].
+ */
+void gp_display_eink_idle_ms_set(gp_backend *self, unsigned int idle_ms);
 
 #endif /* GP_DISPLAY_EINK_H */

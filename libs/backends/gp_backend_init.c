@@ -381,6 +381,7 @@ static gp_backend *xcb_init(char *params,
 #ifdef OS_LINUX
 
 #include <backends/gp_linux_input.h>
+#include <backends/gp_backend_display.h>
 
 static gp_backend *proxy_init(char *params,
                               gp_size GP_UNUSED(pref_w), gp_size GP_UNUSED(pref_h),
@@ -393,55 +394,15 @@ static gp_backend *display_init(char *params,
                                 gp_size GP_UNUSED(pref_w), gp_size GP_UNUSED(pref_h),
                                 const char GP_UNUSED(*caption))
 {
-	unsigned int i;
-	const char *conn_id = NULL;
+	gp_backend *ret = gp_backend_display_init_params(params);
 
-	if (!strcasecmp(params, "help")) {
-		printf("display_models:\n\n");
-		for (i = 0; gp_backend_display_models[i].name; i++) {
-			printf("\t%s - %s\n",
-			       gp_backend_display_models[i].name,
-			       gp_backend_display_models[i].desc);
-		}
-
-		printf("\n");
+	if (ret && gp_linux_input_hotplug_new(ret)) {
+		GP_WARN("Failed to initialize Linux input");
+		gp_backend_exit(ret);
 		return NULL;
 	}
 
-	if (!strncasecmp(params, "conn=", 5)) {
-		conn_id = params + 5;
-
-		while (*params && *params != ':')
-			params++;
-
-		if (*params) {
-			*params = 0;
-			params++;
-		}
-
-		if (!strcasecmp(conn_id, "help")) {
-			gp_backend_display_init(conn_id, 0);
-			return NULL;
-		}
-	}
-
-	for (i = 0; gp_backend_display_models[i].name; i++) {
-		if (!strcasecmp(gp_backend_display_models[i].name, params)) {
-			gp_backend *ret = gp_backend_display_init(conn_id, i);
-
-			if (ret && gp_linux_input_hotplug_new(ret)) {
-				GP_WARN("Failed to initialize Linux input");
-				gp_backend_exit(ret);
-				return NULL;
-			}
-
-			return ret;
-		}
-	}
-
-	printf("Unknown display model name '%s'\n", params);
-
-	return NULL;
+	return ret;
 }
 #endif
 
@@ -507,9 +468,11 @@ static struct backend_init backends[] = {
 	},
 	{.name = "display",
 	 .init = display_init,
-	 .usage = "display:display_model",
+	 .usage = "display:[conn=connection:]display_model[:idle=secs]",
 	 .help = {
-		"display_type A display type (pass help for list)",
+		"connection    A display connection (pass help for list)",
+		"display_model A display model (pass help for list)",
+		"idle=secs     E-ink full refresh after secs of idle, 1 to 10, default 5",
 		NULL
 	 }
 	},
