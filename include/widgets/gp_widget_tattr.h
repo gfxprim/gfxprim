@@ -29,7 +29,7 @@ enum gp_widget_tattr {
 	GP_TATTR_BOLD  = 0x10,
 	/** @brief Large font. */
 	GP_TATTR_LARGE = 0x20,
-	/** @brief Monospace font, can't be combined with large. */
+	/** @brief Monospace font. */
 	GP_TATTR_MONO  = 0x40,
 	/** @brief Font attribute mask. */
 	GP_TATTR_FONT = 0x70,
@@ -54,6 +54,13 @@ enum gp_widget_tattr {
 static inline const gp_text_style *gp_widget_tattr_font(gp_widget_tattr attr, const gp_widget_render_ctx *ctx)
 {
 	if (attr & GP_TATTR_MONO) {
+		if (attr & GP_TATTR_LARGE) {
+			if (attr & GP_TATTR_BOLD)
+				return ctx->font_mono_big_bold;
+			else
+				return ctx->font_mono_big;
+		}
+
 		if (attr & GP_TATTR_BOLD)
 			return ctx->font_mono_bold;
 		else

@@ -69,6 +69,20 @@ static struct gp_text_style font_mono_bold = {
 	.pixel_yspace = -1,
 };
 
+static struct gp_text_style font_mono_big = {
+	.pixel_xmul = 2,
+	.pixel_ymul = 2,
+	.font = &gp_default_font,
+};
+
+static struct gp_text_style font_mono_big_bold = {
+	.pixel_xmul = 3,
+	.pixel_ymul = 3,
+	.pixel_xspace = -1,
+	.pixel_yspace = -1,
+	.font = &gp_default_font,
+};
+
 struct gp_widget_render_ctx __attribute__((visibility ("hidden"))) ctx = {
 	.text_color = 0,
 	.font = &font,
@@ -77,6 +91,8 @@ struct gp_widget_render_ctx __attribute__((visibility ("hidden"))) ctx = {
 	.font_big_bold = &font_big_bold,
 	.font_mono = &font_mono,
 	.font_mono_bold = &font_mono_bold,
+	.font_mono_big = &font_mono_big,
+	.font_mono_big_bold = &font_mono_big_bold,
 	.padd = 4,
 	.fr_thick = 1,
 	.cur_thick = 1,
@@ -94,6 +110,8 @@ static gp_font_face *render_font_big;
 static gp_font_face *render_font_big_bold;
 static gp_font_face *render_font_mono;
 static gp_font_face *render_font_mono_bold;
+static gp_font_face *render_font_mono_big;
+static gp_font_face *render_font_mono_big_bold;
 
 static const char *str_font_size;
 static const char *font_family;
@@ -134,6 +152,7 @@ static int try_compiled_in_font_family(const char *family_name, unsigned int mul
 	gp_text_style_normal(&font, regular, mul);
 	gp_text_style_normal(&font_mono, mono, mul);
 	gp_text_style_normal(&font_big, regular, 2 * mul);
+	gp_text_style_normal(&font_mono_big, mono, 2 * mul);
 
 	if (!regular_bold) {
 		gp_text_style_embold(&font_bold, regular, mul);
@@ -143,10 +162,13 @@ static int try_compiled_in_font_family(const char *family_name, unsigned int mul
 		gp_text_style_normal(&font_big_bold, regular_bold, 2 * mul);
 	}
 
-	if (!mono_bold)
+	if (!mono_bold) {
 		gp_text_style_embold(&font_mono_bold, mono, mul);
-	else
+		gp_text_style_embold(&font_mono_big_bold, mono, 2 * mul);
+	} else {
 		gp_text_style_normal(&font_mono_bold, mono_bold, mul);
+		gp_text_style_normal(&font_mono_big_bold, mono_bold, 2 * mul);
+	}
 
 	update_ctx_sizes();
 
@@ -185,14 +207,19 @@ static void init_fonts(gp_backend *backend)
 	gp_font_face *ffont_big_bold = gp_font_face_fc_load("DroidSans:Bold", 0, 1.8 * ctx.font_size);
 	gp_font_face *ffont_mono = gp_font_face_fc_load("Monospace", 0, ctx.font_size);
 	gp_font_face *ffont_mono_bold = gp_font_face_fc_load("Monospace:Bold", 0, ctx.font_size);
+	gp_font_face *ffont_mono_big = gp_font_face_fc_load("Monospace", 0, 1.8 * ctx.font_size);
+	gp_font_face *ffont_mono_big_bold = gp_font_face_fc_load("Monospace:Bold", 0, 1.8 * ctx.font_size);
 
-	if (!ffont || !ffont_bold || !ffont_big || !ffont_big_bold || !ffont_mono || !ffont_mono_bold) {
+	if (!ffont || !ffont_bold || !ffont_big || !ffont_big_bold ||
+	    !ffont_mono || !ffont_mono_bold || !ffont_mono_big || !ffont_mono_big_bold) {
 		gp_font_face_free(ffont);
 		gp_font_face_free(ffont_bold);
 		gp_font_face_free(ffont_big);
 		gp_font_face_free(ffont_big_bold);
 		gp_font_face_free(ffont_mono);
 		gp_font_face_free(ffont_mono_bold);
+		gp_font_face_free(ffont_mono_big);
+		gp_font_face_free(ffont_mono_big_bold);
 		try_compiled_in_font_family("gfxprim", size);
 		return;
 	}
@@ -203,6 +230,8 @@ static void init_fonts(gp_backend *backend)
 	gp_font_face_free(render_font_big_bold);
 	gp_font_face_free(render_font_mono);
 	gp_font_face_free(render_font_mono_bold);
+	gp_font_face_free(render_font_mono_big);
+	gp_font_face_free(render_font_mono_big_bold);
 
 	render_font = ffont;
 	render_font_bold = ffont_bold;
@@ -210,6 +239,8 @@ static void init_fonts(gp_backend *backend)
 	render_font_big_bold = ffont_big_bold;
 	render_font_mono = ffont_mono;
 	render_font_mono_bold = ffont_mono_bold;
+	render_font_mono_big = ffont_mono_big;
+	render_font_mono_big_bold = ffont_mono_big_bold;
 
 	gp_text_style_normal(ctx.font, ffont, 1);
 	gp_text_style_normal(ctx.font_bold, ffont_bold, 1);
@@ -217,6 +248,8 @@ static void init_fonts(gp_backend *backend)
 	gp_text_style_normal(ctx.font_big_bold, ffont_big_bold, 1);
 	gp_text_style_normal(ctx.font_mono, ffont_mono, 1);
 	gp_text_style_normal(ctx.font_mono_bold, ffont_mono_bold, 1);
+	gp_text_style_normal(ctx.font_mono_big, ffont_mono_big, 1);
+	gp_text_style_normal(ctx.font_mono_big_bold, ffont_mono_big_bold, 1);
 
 	update_ctx_sizes();
 }
@@ -878,6 +911,8 @@ void gp_widgets_quit(void)
 	gp_font_face_free(render_font_bold);
 	gp_font_face_free(render_font_big);
 	gp_font_face_free(render_font_big_bold);
+	gp_font_face_free(render_font_mono_big);
+	gp_font_face_free(render_font_mono_big_bold);
 	gp_poll_clear(&backend->fds);
 }
 

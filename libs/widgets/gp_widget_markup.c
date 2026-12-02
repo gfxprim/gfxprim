@@ -27,6 +27,13 @@ struct gp_widget_markup {
 static const gp_text_style *get_font(const gp_widget_render_ctx *ctx, int attrs)
 {
 	if (attrs & GP_MARKUP_LARGE) {
+		if (attrs & GP_MARKUP_MONO) {
+			if (attrs & GP_MARKUP_BOLD)
+				return ctx->font_mono_big_bold;
+			else
+				return ctx->font_mono_big;
+		}
+
 		if (attrs & GP_MARKUP_BOLD)
 			return ctx->font_big_bold;
 		else

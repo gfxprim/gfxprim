@@ -95,6 +95,10 @@ struct gp_widget_render_ctx {
 	gp_text_style *font_mono;
 	/** @brief Default monospace bold font. */
 	gp_text_style *font_mono_bold;
+	/** @brief Default monospace big font. */
+	gp_text_style *font_mono_big;
+	/** @brief Default monospace big bold font. */
+	gp_text_style *font_mono_big_bold;
 
 	/** @brief Pixel type used for drawing. */
 	gp_pixel_type pixel_type;

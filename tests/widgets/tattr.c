@@ -47,6 +47,18 @@ static struct tcase bold_large = {
 	.exp_attr = GP_TATTR_BOLD | GP_TATTR_LARGE,
 };
 
+static struct tcase mono_large = {
+	.str = "mono|large",
+	.exp_ret = 0,
+	.exp_attr = GP_TATTR_MONO | GP_TATTR_LARGE,
+};
+
+static struct tcase bold_mono_large = {
+	.str = "bold|mono|large",
+	.exp_ret = 0,
+	.exp_attr = GP_TATTR_BOLD | GP_TATTR_MONO | GP_TATTR_LARGE,
+};
+
 static struct tcase bold_left = {
 	.str = "bold|left",
 	.exp_ret = 0,
@@ -89,6 +101,47 @@ static struct tcase just = {
 	.exp_ret = 1,
 };
 
+static int test_tattr_font(void)
+{
+	gp_text_style font, font_bold, font_big, font_big_bold;
+	gp_text_style font_mono, font_mono_bold, font_mono_big, font_mono_big_bold;
+	unsigned int i;
+
+	gp_widget_render_ctx ctx = {
+		.font = &font,
+		.font_bold = &font_bold,
+		.font_big = &font_big,
+		.font_big_bold = &font_big_bold,
+		.font_mono = &font_mono,
+		.font_mono_bold = &font_mono_bold,
+		.font_mono_big = &font_mono_big,
+		.font_mono_big_bold = &font_mono_big_bold,
+	};
+
+	struct {
+		gp_widget_tattr attr;
+		const gp_text_style *exp_font;
+	} fonts[] = {
+		{0, &font},
+		{GP_TATTR_BOLD, &font_bold},
+		{GP_TATTR_LARGE, &font_big},
+		{GP_TATTR_LARGE | GP_TATTR_BOLD, &font_big_bold},
+		{GP_TATTR_MONO, &font_mono},
+		{GP_TATTR_MONO | GP_TATTR_BOLD, &font_mono_bold},
+		{GP_TATTR_MONO | GP_TATTR_LARGE, &font_mono_big},
+		{GP_TATTR_MONO | GP_TATTR_LARGE | GP_TATTR_BOLD, &font_mono_big_bold},
+	};
+
+	for (i = 0; i < GP_ARRAY_SIZE(fonts); i++) {
+		if (gp_widget_tattr_font(fonts[i].attr, &ctx) != fonts[i].exp_font) {
+			tst_msg("Wrong font for attr 0x%02x", fonts[i].attr);
+			return TST_FAILED;
+		}
+	}
+
+	return TST_PASSED;
+}
+
 const struct tst_suite tst_suite = {
 	.suite_name = "text attr testsuite",
 	.tests = {
@@ -99,6 +152,14 @@ const struct tst_suite tst_suite = {
 		{.name = "bold large",
 		 .tst_fn = test_tattr,
 		 .data = &bold_large},
+
+		{.name = "mono large",
+		 .tst_fn = test_tattr,
+		 .data = &mono_large},
+
+		{.name = "bold mono large",
+		 .tst_fn = test_tattr,
+		 .data = &bold_mono_large},
 
 		{.name = "bold left",
 		 .tst_fn = test_tattr,
@@ -131,6 +192,9 @@ const struct tst_suite tst_suite = {
 		{.name = "just |",
 		 .tst_fn = test_tattr,
 		 .data = &just},
+
+		{.name = "tattr font",
+		 .tst_fn = test_tattr_font},
 
 		{.name = NULL},
 	}
