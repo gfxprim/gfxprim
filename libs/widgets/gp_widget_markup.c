@@ -110,7 +110,7 @@ static unsigned int line_height(const gp_markup_line *line, const gp_widget_rend
 
 		if (cur != prev) {
 			height = GP_MAX(height, gp_text_ascent(cur));
-			cur = prev;
+			prev = cur;
 		}
 	}
 
