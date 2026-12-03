@@ -543,7 +543,7 @@ static struct backend_init backends[] = {
 #ifdef HAVE_LINUX_DRM
 	{.name = "DRM",
 	 .init = drm_init,
-	 .usage = "drm:[/dev/dri/cardX]:[noinput]",
+	 .usage = "drm:[/dev/dri/cardX]:[no_input]",
 	 .help = {"Linux DRM backend",
 		  "no_input - do not use Linux input for keyboard/mouse",
 	          NULL}

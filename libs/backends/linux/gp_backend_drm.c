@@ -674,7 +674,7 @@ gp_backend *gp_linux_drm_init(const char *drm_path, int flags)
 	struct gp_backend *ret;
 	size_t size = sizeof(gp_backend) + sizeof(struct backend_drm_priv);
 
-	if (flags & GP_LINUX_DRM_NO_INPUT) {
+	if (flags & ~GP_LINUX_DRM_NO_INPUT) {
 		GP_WARN("Invalid flags %i", flags);
 		return NULL;
 	}
