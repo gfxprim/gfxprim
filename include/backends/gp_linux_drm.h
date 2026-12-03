@@ -18,6 +18,8 @@
 enum gp_linux_drm_flags {
 	/** @brief Do not use linux input for keyboard and mouse */
 	GP_LINUX_DRM_NO_INPUT = 0x01,
+	/** @brief Do not use hardware cursor */
+	GP_LINUX_DRM_NO_CURSOR = 0x02,
 };
 
 /**

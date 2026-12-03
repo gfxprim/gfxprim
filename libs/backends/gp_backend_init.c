@@ -295,6 +295,12 @@ static int parse_drm_params(char *params, int *flags, const char **dev)
 			continue;
 		}
 
+		if (!strcasecmp(param, "no_cursor")) {
+			*flags |= GP_LINUX_DRM_NO_CURSOR;
+			GP_DEBUG(1, "Hardware cursor disabled");
+			continue;
+		}
+
 		if (strncmp(param, "/dev/", 5)) {
 			GP_FATAL("Invalid parameter '%s'", *dev);
 			return 1;
@@ -543,9 +549,10 @@ static struct backend_init backends[] = {
 #ifdef HAVE_LINUX_DRM
 	{.name = "DRM",
 	 .init = drm_init,
-	 .usage = "drm:[/dev/dri/cardX]:[no_input]",
+	 .usage = "drm:[/dev/dri/cardX]:[no_input]:[no_cursor]",
 	 .help = {"Linux DRM backend",
 		  "no_input - do not use Linux input for keyboard/mouse",
+		  "no_cursor - do not use hardware cursor",
 	          NULL}
 	},
 #endif

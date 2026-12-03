@@ -114,6 +114,9 @@ struct backend_drm_priv {
 	uint32_t mm_width;
 	uint32_t mm_height;
 
+	/* Set if hardware cursor was initialized */
+	int have_cursor;
+
 	/* Cursor max width and height */
 	uint32_t max_cursor_w;
 	uint32_t max_cursor_h;
@@ -543,6 +546,10 @@ static void backend_drm_exit(gp_backend *self)
 	struct backend_drm_priv *priv = GP_BACKEND_PRIV(self);
 
 	modereset(priv);
+
+	if (priv->have_cursor)
+		munmap_cursor(priv);
+
 	munmap_fb(priv, &priv->fbs[0]);
 	munmap_fb(priv, &priv->fbs[1]);
 
@@ -674,7 +681,7 @@ gp_backend *gp_linux_drm_init(const char *drm_path, int flags)
 	struct gp_backend *ret;
 	size_t size = sizeof(gp_backend) + sizeof(struct backend_drm_priv);
 
-	if (flags & ~GP_LINUX_DRM_NO_INPUT) {
+	if (flags & ~(GP_LINUX_DRM_NO_INPUT | GP_LINUX_DRM_NO_CURSOR)) {
 		GP_WARN("Invalid flags %i", flags);
 		return NULL;
 	}
@@ -714,15 +721,17 @@ gp_backend *gp_linux_drm_init(const char *drm_path, int flags)
 		goto err2;
 	}
 
-	if (map_cursor(priv)) {
-		GP_WARN("Failed to initialize cursor!");
-		goto err3;
+	if (!(flags & GP_LINUX_DRM_NO_CURSOR)) {
+		if (map_cursor(priv))
+			GP_WARN("Failed to initialize cursor, continuing without it");
+		else
+			priv->have_cursor = 1;
 	}
 
 	priv->active_fb = 0;
 
 	if (modeset(priv))
-		goto err4;
+		goto err3;
 
 	priv->active_fb = 1;
 
@@ -731,11 +740,12 @@ gp_backend *gp_linux_drm_init(const char *drm_path, int flags)
 	ret->event_queue = &priv->ev_queue;
 
 	gp_ev_queue_init(ret->event_queue, ret->pixmap->w, ret->pixmap->h, 0,
-	                 drm_move_cursor, priv, GP_EVENT_QUEUE_LOAD_KEYMAP);
+	                 priv->have_cursor ? drm_move_cursor : NULL, priv,
+	                 GP_EVENT_QUEUE_LOAD_KEYMAP);
 
 	if (!(flags & GP_LINUX_DRM_NO_INPUT)) {
 		if (gp_linux_input_hotplug_new(ret))
-			goto err5;
+			goto err4;
 	}
 
 	ret->exit = backend_drm_exit;
@@ -751,11 +761,12 @@ gp_backend *gp_linux_drm_init(const char *drm_path, int flags)
 	gp_ev_queue_push_resize_start(ret->event_queue, ret->pixmap->w, ret->pixmap->h, 0);
 
 	return ret;
-err5:
-	modereset(priv);
 err4:
-	munmap_cursor(priv);
+	modereset(priv);
 err3:
+	if (priv->have_cursor)
+		munmap_cursor(priv);
+
 	munmap_fb(priv, &priv->fbs[0]);
 	munmap_fb(priv, &priv->fbs[1]);
 err2:
