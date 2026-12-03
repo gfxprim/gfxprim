@@ -224,11 +224,18 @@ static void munmap_fb(struct backend_drm_priv *priv, struct backend_drm_fb *fb)
 		GP_DEBUG(1, "ioctl() DRM_IOCTL_MODE_DESTROY_DUMB failed: %s", strerror(errno));
 }
 
+static size_t fb_data_size(struct backend_drm_fb *fb)
+{
+	return (size_t)fb->h * fb->pitch;
+}
+
 static int alloc_fb_pixmap(struct backend_drm_priv *priv)
 {
 	struct backend_drm_fb *fb = &priv->fbs[0];
 
-	priv->fb_pixmap.pixels = malloc(fb->h * fb->pitch * 4);
+	priv->fb_pixmap.pixels = malloc(fb_data_size(fb));
+	if (!priv->fb_pixmap.pixels)
+		return 1;
 
 	priv->fb_pixmap.w = fb->w;
 	priv->fb_pixmap.h = fb->h;
@@ -387,7 +394,7 @@ static void drm_move_cursor(void *priv, uint32_t x, uint32_t y)
 static int init_drm(struct backend_drm_priv *priv)
 {
 	struct drm_mode_card_res res = {};
-	int ret = 0;
+	int ret = 1;
 	uint32_t i;
 	int drm_fd = priv->drm_fd;
 
@@ -396,8 +403,14 @@ static int init_drm(struct backend_drm_priv *priv)
 		return 1;
 	}
 
-	if (res.count_connectors)
-		res.connector_id_ptr = (uint64_t)(unsigned long)malloc(res.count_connectors*sizeof(uint32_t));
+	if (!res.count_connectors) {
+		GP_WARN("No connectors found!");
+		return 1;
+	}
+
+	res.connector_id_ptr = (uint64_t)(unsigned long)malloc(res.count_connectors*sizeof(uint32_t));
+	if (!res.connector_id_ptr)
+		return 1;
 
 	res.count_fbs = 0;
 	res.count_crtcs = 0;
@@ -405,7 +418,6 @@ static int init_drm(struct backend_drm_priv *priv)
 
 	if (ioctl(drm_fd, DRM_IOCTL_MODE_GETRESOURCES, &res)) {
 		GP_DEBUG(1, "ioctl() DRM_IOCTL_MODE_GETRESOURCES failed: %s", strerror(errno));
-		ret = 1;
 		goto free;
 	}
 
@@ -418,7 +430,6 @@ static int init_drm(struct backend_drm_priv *priv)
 
 		if (ioctl(drm_fd, DRM_IOCTL_MODE_GETCONNECTOR, &conn)) {
 			GP_DEBUG(1, "ioctl() DRM_IOCTL_MODE_GETCONNECTOR failed: %s", strerror(errno));
-			ret = 1;
 			goto free;
 		}
 retry:
@@ -438,10 +449,11 @@ retry:
 		uint32_t count_modes = conn.count_modes;
 
 		conn.modes_ptr = (uint64_t)malloc(conn.count_modes*sizeof(struct drm_mode_modeinfo));
+		if (!conn.modes_ptr)
+			goto free;
 
 		if (ioctl(drm_fd, DRM_IOCTL_MODE_GETCONNECTOR, &conn)) {
 			GP_DEBUG(1, "ioctl() DRM_IOCTL_MODE_GETCONNECTOR failed: %s", strerror(errno));
-			ret = 1;
 			free((void*)conn.modes_ptr);
 			goto free;
 		}
@@ -484,6 +496,8 @@ retry:
 
 			priv->crtc_id = enc.crtc_id;
 
+			free((void*)conn.modes_ptr);
+
 			if (mmap_fb(priv, &priv->fbs[0]))
 				goto free;
 
@@ -492,12 +506,15 @@ retry:
 				goto free;
 			}
 
-			return 0;
+			ret = 0;
+			goto free;
 		}
 
-		GP_WARN("Haven't found any connected connector!");
+		GP_DEBUG(1, "No encoder for connector %u", (unsigned)connector_ids[i]);
+		free((void*)conn.modes_ptr);
 	}
 
+	GP_WARN("Haven't found any connected connector!");
 free:
 	free((void*)res.connector_id_ptr);
 
@@ -568,7 +585,7 @@ static void drm_copy(gp_backend *self)
 	struct backend_drm_priv *priv = GP_BACKEND_PRIV(self);
 	struct backend_drm_fb *fb = &priv->fbs[!priv->active_fb];
 
-	memcpy(fb->pixels, self->pixmap->pixels, fb->size);
+	memcpy(fb->pixels, self->pixmap->pixels, fb_data_size(fb));
 }
 
 /* Requests the buffer flip. */
@@ -583,7 +600,7 @@ static void backend_drm_flip(gp_backend *self)
 
 	struct backend_drm_fb *fb = &priv->fbs[!priv->active_fb];
 
-	memcpy(fb->pixels, self->pixmap->pixels, fb->size);
+	memcpy(fb->pixels, self->pixmap->pixels, fb_data_size(fb));
 
 	struct drm_mode_crtc_page_flip flip = {
 		.fb_id = fb->id,
@@ -767,10 +784,10 @@ err3:
 	if (priv->have_cursor)
 		munmap_cursor(priv);
 
+	free_fb_pixmap(priv);
+err2:
 	munmap_fb(priv, &priv->fbs[0]);
 	munmap_fb(priv, &priv->fbs[1]);
-err2:
-	free_fb_pixmap(priv);
 err1:
 	close(priv->drm_fd);
 err0:

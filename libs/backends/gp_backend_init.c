@@ -302,7 +302,7 @@ static int parse_drm_params(char *params, int *flags, const char **dev)
 		}
 
 		if (strncmp(param, "/dev/", 5)) {
-			GP_FATAL("Invalid parameter '%s'", *dev);
+			GP_FATAL("Invalid parameter '%s'", param);
 			return 1;
 		}
 
