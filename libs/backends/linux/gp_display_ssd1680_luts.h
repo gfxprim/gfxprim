@@ -131,4 +131,16 @@ static const uint8_t lut_ssd1680_part[SSD1680_LUT_SIZE] = {
 	[SSD1680_FRAME_RATE] = SSD1680_FR(SSD1680_FR_VAL),
 };
 
+/*
+ * End option, keep the source output level until power off, see
+ * ssd168x_end_option() in gp_display_ssd16xx.c.
+ */
+#define SSD1680_EOPT 0x07
+
+static const struct ssd16xx_waveforms ssd1680_wf = {
+	.full = {.lut = lut_ssd1680_full, .border = WF_BORDER_FULL},
+	.part = {.lut = lut_ssd1680_part, .border = WF_BORDER_PART},
+	.eopt = SSD1680_EOPT,
+};
+
 #endif /* GP_DISPLAY_SSD1680_LUTS_H */

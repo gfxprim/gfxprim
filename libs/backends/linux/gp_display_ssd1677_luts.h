@@ -139,4 +139,12 @@ static const uint8_t lut_ssd1677_part[SSD1677_LUT_SIZE] = {
 	[SSD1677_FRAME_RATE] = SSD1677_FR(SSD1677_FR_175HZ),
 };
 
+/*
+ * SSD1677 waveforms, the end option is not used on SSD1677.
+ */
+static const struct ssd16xx_waveforms ssd1677_wf = {
+	.full = {.lut = lut_ssd1677_full, .border = WF_BORDER_FULL},
+	.part = {.lut = lut_ssd1677_part, .border = WF_BORDER_PART},
+};
+
 #endif /* GP_DISPLAY_SSD1677_LUTS_H */

@@ -11,8 +11,29 @@
 #include "gp_display_eink.h"
 #include "gp_display_conn.h"
 #include "gp_display_ssd16xx.h"
-#include "gp_display_ssd1677_luts.h"
-#include "gp_display_ssd1680_luts.h"
+
+struct ssd16xx;
+
+/*
+ * Controller description, what differs between the chips.
+ */
+struct ssd16xx_chip {
+	const char *name;
+
+	/* Size of the SSD16XX_WRITE_LUT data */
+	size_t lut_size;
+
+	/* Number of SSD16XX_BSST bytes */
+	size_t bsst_size;
+
+	/* Sets RAM address where the next RAM write starts */
+	void (*set_ram_addr)(struct gp_display_spi *disp, uint16_t x, uint16_t y);
+
+	/* Sets RAM window, i.e. where the RAM address wraps, in pixels */
+	void (*set_ram_window)(struct gp_display_spi *disp,
+	                       uint16_t x1, uint16_t x2,
+	                       uint16_t y1, uint16_t y2);
+};
 
 /*
  * Driver private data.
@@ -22,6 +43,9 @@
  */
 struct ssd16xx {
 	struct gp_display_eink eink;
+
+	const struct ssd16xx_chip *chip;
+	const struct ssd16xx_panel *panel;
 
 	/* Waveform that is loaded in the controller, NULL if not known. */
 	const uint8_t *cur_lut;
@@ -46,14 +70,6 @@ struct ssd16xx {
 
 	/* Buffer to pack the window rows into a single SPI write */
 	uint8_t *win_buf;
-
-	/* Sets RAM address where the next RAM write starts */
-	void (*set_ram_addr)(struct gp_display_spi *disp, uint16_t x, uint16_t y);
-
-	/* Sets RAM window, i.e. where the RAM address wraps, in pixels */
-	void (*set_ram_window)(struct gp_display_spi *disp,
-	                       uint16_t x1, uint16_t x2,
-	                       uint16_t y1, uint16_t y2);
 
 	/* Refresh timing debug, start of the refresh and of the current stage */
 	uint64_t t_start;
@@ -99,40 +115,32 @@ static void ssd16xx_timing_total(gp_backend *self)
 }
 
 /*
+ * Loads a waveform, the LUT and the border waveform control.
+ *
  * The waveform stays in the controller until it's overwritten, we send it only
  * if it differs from the one that is loaded.
  */
-static void ssd16xx_load_lut(gp_backend *self,
-                             const uint8_t *lut, size_t lut_size)
+static void ssd16xx_load_wf(gp_backend *self, const struct ssd16xx_wf *wf)
 {
 	struct ssd16xx *priv = GP_BACKEND_PRIV(self);
 	struct gp_display_spi *disp = &priv->eink.spi;
 
-	if (priv->cur_lut == lut) {
+	if (priv->cur_lut == wf->lut) {
 		GP_DEBUG(4, "LUT already loaded");
 		return;
 	}
 
 	GP_DEBUG(4, "Writing LUT");
 	gp_display_spi_cmd(disp, SSD16XX_WRITE_LUT);
-	gp_display_spi_data_write(disp, lut, lut_size);
+	gp_display_spi_data_write(disp, wf->lut, priv->chip->lut_size);
 	gp_display_spi_wait_ready(disp, 0);
 
-	priv->cur_lut = lut;
+	gp_display_spi_cmd(disp, SSD16XX_BWC);
+	gp_display_spi_data(disp, wf->border);
+
+	priv->cur_lut = wf->lut;
 
 	ssd16xx_timing_stage(self, "LUT upload");
-}
-
-#define SSD168X_BORDER_FULL 0x03
-#define SSD168X_BORDER_PART 0xc0
-
-static void ssd168x_border(struct gp_backend *self, uint8_t border)
-{
-	struct ssd16xx *priv = GP_BACKEND_PRIV(self);
-	struct gp_display_spi *disp = &priv->eink.spi;
-
-	gp_display_spi_cmd(disp, SSD16XX_BWC);
-	gp_display_spi_data(disp, border);
 }
 
 static void ssd1677_set_ram_addr(struct gp_display_spi *spi, uint16_t x, uint16_t y)
@@ -168,11 +176,6 @@ static void ssd1677_set_ram_window(struct gp_display_spi *spi,
 	gp_display_spi_data(spi, (y2 >> 8) & 0x03);
 }
 
-static void ssd1677_reset_ram_window(struct gp_display_spi *spi)
-{
-	ssd1677_set_ram_window(spi, 0, spi->w-1, 0, spi->h-1);
-}
-
 static void ssd168x_set_ram_addr(struct gp_display_spi *spi, uint16_t x, uint16_t y)
 {
 	GP_DEBUG(3, "Setting RAM start %u x %u", x, y);
@@ -201,11 +204,6 @@ static void ssd168x_set_ram_window(struct gp_display_spi *spi,
 	gp_display_spi_data(spi, (y1 >> 8) & 0x01);
 	gp_display_spi_data(spi, y2 & 0xff);
 	gp_display_spi_data(spi, (y2 >> 8) & 0x01);
-}
-
-static void ssd168x_reset_ram_window(struct gp_display_spi *spi)
-{
-	ssd168x_set_ram_window(spi, 0, spi->w-1, 0, spi->h-1);
 }
 
 static void ssd16xx_pwr_on_and_reset(struct gp_display_spi *disp)
@@ -283,13 +281,52 @@ static void ssd16xx_clear_ram(struct ssd16xx *priv)
 {
 	struct gp_display_spi *disp = &priv->eink.spi;
 
-	priv->set_ram_addr(disp, 0, 0);
+	priv->chip->set_ram_addr(disp, 0, 0);
 	gp_display_spi_cmd(disp, SSD16XX_WRITE_BW_RAM);
 	gp_display_spi_data_write(disp, priv->frame, priv->frame_size);
 
-	priv->set_ram_addr(disp, 0, 0);
+	priv->chip->set_ram_addr(disp, 0, 0);
 	gp_display_spi_cmd(disp, SSD16XX_WRITE_RED_RAM);
 	gp_display_spi_data_write(disp, priv->frame, priv->frame_size);
+}
+
+/*
+ * Writes the booster soft start, see struct ssd16xx_power.
+ *
+ * @bsst_size Number of SSD16XX_BSST bytes, depends on the chip.
+ */
+static void ssd16xx_set_bsst(struct gp_display_spi *disp,
+                             const struct ssd16xx_power *pwr,
+                             size_t bsst_size)
+{
+	if (pwr->flags & SSD16XX_SET_BSST) {
+		gp_display_spi_cmd(disp, SSD16XX_BSST);
+		gp_display_spi_data_write(disp, pwr->bsst, bsst_size);
+	}
+}
+
+/*
+ * Writes the panel voltages, see struct ssd16xx_power.
+ */
+static void ssd16xx_set_power(struct gp_display_spi *disp,
+                              const struct ssd16xx_power *pwr)
+{
+	if (pwr->flags & SSD16XX_SET_VGH) {
+		gp_display_spi_cmd(disp, SSD16XX_GDV);
+		gp_display_spi_data(disp, pwr->vgh);
+	}
+
+	if (pwr->flags & SSD16XX_SET_VSRC) {
+		gp_display_spi_cmd(disp, SSD16XX_SDV);
+		gp_display_spi_data(disp, pwr->vsh1);
+		gp_display_spi_data(disp, pwr->vsh2);
+		gp_display_spi_data(disp, pwr->vsl);
+	}
+
+	if (pwr->flags & SSD16XX_SET_VCOM) {
+		gp_display_spi_cmd(disp, SSD16XX_VCOM);
+		gp_display_spi_data(disp, pwr->vcom);
+	}
 }
 
 /*
@@ -299,81 +336,56 @@ static void ssd16xx_clear_ram(struct ssd16xx *priv)
  * 0x07 keep the source output level until the power off
  *
  * The OTP load sets it from the waveform setting, so it has to be written
- * after it. With 0x22 the image faded when analog was turned off after a
- * partial refresh.
+ * after it. On the WeAct 2.9 (SSD1680) the image faded with 0x22 when analog
+ * was turned off after a partial refresh.
  */
-static void ssd168x_end_option(struct gp_display_spi *disp)
+static void ssd168x_end_option(struct gp_display_spi *disp, uint8_t eopt)
 {
 	gp_display_spi_cmd(disp, SSD16XX_EOPT);
-	gp_display_spi_data(disp, 0x07);
+	gp_display_spi_data(disp, eopt);
 }
 
-static void ssd168x_init(struct ssd16xx *priv)
+/*
+ * Display Mode, sixth byte would be 0x4f to enable RAM ping-pong, we keep it
+ * off and upload the old frame ourselves.
+ */
+static void ssd1677_display_mode(struct gp_display_spi *disp)
 {
+	static const uint8_t wrdo[] = {
+		0x00, 0xff, 0xff, 0xff, 0xff, 0x0f, 0xff, 0xff, 0xff, 0xff
+	};
+
+	gp_display_spi_cmd(disp, SSD16XX_WRDO);
+	gp_display_spi_data_write(disp, wrdo, sizeof(wrdo));
+}
+
+/*
+ * Initializes the controller and writes the panel settings.
+ *
+ * The OTP load sets the voltages, VCOM and the end option, the panel settings
+ * are written after it.
+ */
+static void ssd16xx_init(struct ssd16xx *priv)
+{
+	const struct ssd16xx_panel *panel = priv->panel;
+	const struct ssd16xx_chip *chip = priv->chip;
 	struct gp_display_spi *disp = &priv->eink.spi;
 
 	ssd16xx_pwr_on_and_reset(disp);
 	ssd16xx_doc(disp, disp->h - 1);
 	ssd16xx_load_otp(disp);
-	ssd168x_end_option(disp);
+
+	if (panel->chip == SSD1677)
+		ssd1677_display_mode(disp);
+	else
+		ssd168x_end_option(disp, panel->wf->eopt);
+
+	ssd16xx_set_bsst(disp, &panel->pwr, chip->bsst_size);
+	ssd16xx_set_power(disp, &panel->pwr);
 	ssd16xx_data_entry_mode(disp, 0x03);
-	ssd168x_reset_ram_window(disp);
+	chip->set_ram_window(disp, 0, disp->w - 1, 0, disp->h - 1);
 	ssd16xx_clear_ram(priv);
-	ssd168x_set_ram_addr(disp, 0, 0);
-}
-
-/*
- * The voltages, VCOM, booster soft start and border are the values from the
- * WaveShare 3.7 example code, the only SSD1677 display we have.
- */
-static void ssd1677_init(struct ssd16xx *priv)
-{
-	struct gp_display_spi *self = &priv->eink.spi;
-
-	ssd16xx_pwr_on_and_reset(self);
-
-	ssd16xx_doc(self, self->h - 1);
-
-	gp_display_spi_cmd(self, SSD16XX_BSST);
-	gp_display_spi_data(self, 0xae);
-	gp_display_spi_data(self, 0xc7);
-	gp_display_spi_data(self, 0xc3);
-	gp_display_spi_data(self, 0xc0);
-	gp_display_spi_data(self, 0xc0);
-
-	ssd16xx_load_otp(self);
-
-	/* VGH 20V */
-	gp_display_spi_cmd(self, SSD16XX_GDV);
-	gp_display_spi_data(self, 0x00);
-
-	/* VSH1 15V, VSH2 5V, VSL -15V */
-	gp_display_spi_cmd(self, SSD16XX_SDV);
-	gp_display_spi_data(self, 0x41);
-	gp_display_spi_data(self, 0xa8);
-	gp_display_spi_data(self, 0x32);
-
-	/* VCOM -2.3V */
-	gp_display_spi_cmd(self, SSD16XX_VCOM);
-	gp_display_spi_data(self, 0x5c);
-	/*
-	 * Display Mode, sixth byte would be 0x4f to enable RAM ping-pong, we
-	 * keep it off and upload the old frame ourselves.
-	 */
-	gp_display_spi_cmd(self, SSD16XX_WRDO);
-	gp_display_spi_data(self, 0x00);
-	gp_display_spi_data(self, 0xff);
-	gp_display_spi_data(self, 0xff);
-	gp_display_spi_data(self, 0xff);
-	gp_display_spi_data(self, 0xff);
-	gp_display_spi_data(self, 0x0f);
-	gp_display_spi_data(self, 0xff);
-	gp_display_spi_data(self, 0xff);
-	gp_display_spi_data(self, 0xff);
-	gp_display_spi_data(self, 0xff);
-
-	ssd1677_reset_ram_window(self);
-	ssd16xx_clear_ram(priv);
+	chip->set_ram_addr(disp, 0, 0);
 }
 
 static void ssd16xx_deep_sleep(struct gp_display_spi *self)
@@ -511,9 +523,9 @@ static void ssd16xx_write_ram(gp_backend *self, enum ssd16xx_cmds ram_cmd)
 	size_t len = priv->win_bx1 - priv->win_bx0 + 1;
 	uint16_t y;
 
-	priv->set_ram_window(disp, 8 * priv->win_bx0, 8 * priv->win_bx1 + 7,
-	                     priv->win_y0, priv->win_y1);
-	priv->set_ram_addr(disp, 8 * priv->win_bx0, priv->win_y0);
+	priv->chip->set_ram_window(disp, 8 * priv->win_bx0, 8 * priv->win_bx1 + 7,
+	                           priv->win_y0, priv->win_y1);
+	priv->chip->set_ram_addr(disp, 8 * priv->win_bx0, priv->win_y0);
 
 	gp_display_spi_cmd(disp, ram_cmd);
 
@@ -613,61 +625,62 @@ static void ssd16xx_repaint_finish(gp_backend *self)
 	ssd16xx_timing_total(self);
 }
 
-static void ssd1677_full_repaint_start(gp_backend *self)
+static void ssd16xx_full_repaint_start(gp_backend *self)
 {
+	struct ssd16xx *priv = GP_BACKEND_PRIV(self);
+
 	ssd16xx_power_on(self);
 	ssd16xx_write_new_frame(self, 0, 0, self->pixmap->w - 1, self->pixmap->h - 1);
 
-	ssd16xx_load_lut(self, lut_ssd1677_full, SSD1677_LUT_SIZE);
-	ssd168x_border(self, SSD168X_BORDER_FULL);
+	ssd16xx_load_wf(self, &priv->panel->wf->full);
 	ssd16xx_update_start(self, SSD16XX_UPDT_MODE2, 0);
 }
 
-static void ssd1677_part_repaint_start(gp_backend *self,
+static void ssd16xx_part_repaint_start(gp_backend *self,
                                        gp_coord x0, gp_coord y0,
                                        gp_coord x1, gp_coord y1)
 {
+	struct ssd16xx *priv = GP_BACKEND_PRIV(self);
+
 	ssd16xx_power_on(self);
 	ssd16xx_write_new_frame(self, x0, y0, x1, y1);
 
-	ssd16xx_load_lut(self, lut_ssd1677_part, SSD1677_LUT_SIZE);
-	ssd168x_border(self, SSD168X_BORDER_PART);
+	ssd16xx_load_wf(self, &priv->panel->wf->part);
 	ssd16xx_update_start(self, SSD16XX_UPDT_MODE2, 1);
 }
 
-static void ssd1680_full_repaint_start(gp_backend *self)
-{
-	ssd16xx_power_on(self);
-	ssd16xx_write_new_frame(self, 0, 0, self->pixmap->w - 1, self->pixmap->h - 1);
+static const struct ssd16xx_chip ssd16xx_chips[] = {
+	[SSD1677] = {
+		.name = "SSD1677",
+		.lut_size = SSD1677_LUT_SIZE,
+		.bsst_size = SSD1677_BSST_SIZE,
+		.set_ram_addr = ssd1677_set_ram_addr,
+		.set_ram_window = ssd1677_set_ram_window,
+	},
+	[SSD1680] = {
+		.name = "SSD1680",
+		.lut_size = SSD1680_LUT_SIZE,
+		.bsst_size = SSD168X_BSST_SIZE,
+		.set_ram_addr = ssd168x_set_ram_addr,
+		.set_ram_window = ssd168x_set_ram_window,
+	},
+};
 
-	ssd16xx_load_lut(self, lut_ssd1680_full, SSD1680_LUT_SIZE);
-	ssd168x_border(self, SSD168X_BORDER_FULL);
-	ssd16xx_update_start(self, SSD16XX_UPDT_MODE2, 0);
-}
-
-static void ssd1680_part_repaint_start(gp_backend *self,
-                                       gp_coord x0, gp_coord y0,
-                                       gp_coord x1, gp_coord y1)
-{
-	ssd16xx_power_on(self);
-	ssd16xx_write_new_frame(self, x0, y0, x1, y1);
-
-	ssd16xx_load_lut(self, lut_ssd1680_part, SSD1680_LUT_SIZE);
-	ssd168x_border(self, SSD168X_BORDER_PART);
-	ssd16xx_update_start(self, SSD16XX_UPDT_MODE2, 1);
-}
-
-static gp_backend *ssd16xx_backend_init(const char *conn_id, uint16_t w, uint16_t h,
-                                        gp_pixel_type pixel_type,
-                                        void (*set_ram_addr)(struct gp_display_spi *disp,
-                                                             uint16_t x, uint16_t y),
-                                        void (*set_ram_window)(struct gp_display_spi *disp,
-                                                               uint16_t x1, uint16_t x2,
-                                                               uint16_t y1, uint16_t y2))
+gp_backend *gp_ssd16xx_init(const char *conn_id, const struct ssd16xx_panel *panel)
 {
 	gp_backend *backend;
-	struct gp_display_conn *conn = gp_display_conn_by_name(conn_id);
+	struct gp_display_conn *conn;
 	int ret;
+
+	if (panel->chip >= GP_ARRAY_SIZE(ssd16xx_chips) ||
+	    !ssd16xx_chips[panel->chip].name) {
+		GP_WARN("Invalid chip id %i", panel->chip);
+		return NULL;
+	}
+
+	const struct ssd16xx_chip *chip = &ssd16xx_chips[panel->chip];
+
+	conn = gp_display_conn_by_name(conn_id);
 
 	backend = malloc(sizeof(gp_backend) + sizeof(struct ssd16xx));
 	if (!backend) {
@@ -677,16 +690,16 @@ static gp_backend *ssd16xx_backend_init(const char *conn_id, uint16_t w, uint16_
 
 	memset(backend, 0, sizeof(gp_backend) + sizeof(struct ssd16xx));
 
-	backend->pixmap = gp_pixmap_alloc(w, h, pixel_type);
+	backend->pixmap = gp_pixmap_alloc(panel->w, panel->h, GP_PIXEL_G1);
 	if (!backend->pixmap)
 		goto err0;
 
 	struct ssd16xx *priv = GP_BACKEND_PRIV(backend);
 	struct gp_display_eink *eink = &priv->eink;
 
-	priv->set_ram_addr = set_ram_addr;
-	priv->set_ram_window = set_ram_window;
-	priv->frame_size = backend->pixmap->bytes_per_row * h;
+	priv->chip = chip;
+	priv->panel = panel;
+	priv->frame_size = backend->pixmap->bytes_per_row * panel->h;
 	priv->frame = malloc(priv->frame_size);
 	priv->win_buf = malloc(priv->frame_size);
 	if (!priv->frame || !priv->win_buf) {
@@ -698,11 +711,24 @@ static gp_backend *ssd16xx_backend_init(const char *conn_id, uint16_t w, uint16_
 	memset(priv->frame, 0xff, priv->frame_size);
 
 	ret = gp_display_spi_init(&eink->spi, conn, EINK_SPI_MODE,
-	                          SSD16XX_SPI_SPEED_HZ, w, h);
+	                          SSD16XX_SPI_SPEED_HZ, panel->w, panel->h);
 	if (ret)
 		goto err1;
 
+	GP_DEBUG(1, "Initializing %s %ux%u", chip->name, panel->w, panel->h);
+
+	ssd16xx_init(priv);
+
 	eink->display_exit = ssd16xx_display_exit;
+
+	eink->repaint_full_start = ssd16xx_full_repaint_start;
+	eink->repaint_full_finish = ssd16xx_repaint_finish;
+	eink->repaint_part_start = ssd16xx_part_repaint_start;
+	eink->repaint_part_finish = ssd16xx_repaint_finish;
+
+	gp_display_eink_init(backend);
+
+	backend->dpi = panel->dpi;
 
 	return backend;
 err1:
@@ -712,54 +738,4 @@ err1:
 err0:
 	free(backend);
 	return NULL;
-}
-
-gp_backend *gp_ssd1677_init(const char *conn_id, unsigned int w, unsigned int h, int dpi)
-{
-	gp_backend *backend;
-
-	backend = ssd16xx_backend_init(conn_id, w, h, GP_PIXEL_G1,
-	                                ssd1677_set_ram_addr, ssd1677_set_ram_window);
-	if (!backend)
-		return NULL;
-
-	struct gp_display_eink *eink = GP_BACKEND_PRIV(backend);
-
-	ssd1677_init(GP_BACKEND_PRIV(backend));
-
-	eink->repaint_full_start = ssd1677_full_repaint_start;
-	eink->repaint_full_finish = ssd16xx_repaint_finish;
-	eink->repaint_part_start = ssd1677_part_repaint_start;
-	eink->repaint_part_finish = ssd16xx_repaint_finish;
-
-	gp_display_eink_init(backend);
-
-	backend->dpi = dpi;
-
-	return backend;
-}
-
-gp_backend *gp_ssd1680_init(const char *conn_id, unsigned int w, unsigned int h, int dpi)
-{
-	gp_backend *backend;
-
-	backend = ssd16xx_backend_init(conn_id, w, h, GP_PIXEL_G1,
-	                                ssd168x_set_ram_addr, ssd168x_set_ram_window);
-	if (!backend)
-		return NULL;
-
-	struct gp_display_eink *eink = GP_BACKEND_PRIV(backend);
-
-	ssd168x_init(GP_BACKEND_PRIV(backend));
-
-	eink->repaint_full_start = ssd1680_full_repaint_start;
-	eink->repaint_full_finish = ssd16xx_repaint_finish;
-	eink->repaint_part_start = ssd1680_part_repaint_start;
-	eink->repaint_part_finish = ssd16xx_repaint_finish;
-
-	gp_display_eink_init(backend);
-
-	backend->dpi = dpi;
-
-	return backend;
 }

@@ -13,6 +13,9 @@
 #ifndef GP_SSD16XX_H
 #define GP_SSD16XX_H
 
+#include <stdint.h>
+#include <backends/gp_backend.h>
+
 /*
  * Both SSD1677 and SSD1680 datasheets specify 20MHz maximum for SPI write.
  *
@@ -23,6 +26,10 @@
 
 #define SSD1677_LUT_SIZE 105
 #define SSD1680_LUT_SIZE 153
+
+/* Booster soft start (SSD16XX_BSST) data size */
+#define SSD1677_BSST_SIZE 5
+#define SSD168X_BSST_SIZE 4
 
 /*
  * SSD16XX e-ink driver constants
@@ -220,5 +227,92 @@ enum ssd16xx_updt_ctrl2 {
 	/* Sets MODE2 for DISPLAY and LOAD_LUT */
 	SSD16XX_UPDT_MODE2 = 0x08,
 };
+
+/*
+ * Controllers supported by the driver.
+ */
+enum ssd16xx_chip_id {
+	SSD1677,
+	SSD1680,
+};
+
+/*
+ * Which of the struct ssd16xx_power values are written on init.
+ *
+ * Values that are not set stay at what the OTP load set. Flags are needed
+ * because zero is a valid value, e.g. VGH 0x00 is 20V.
+ */
+enum ssd16xx_power_flags {
+	/* SSD16XX_GDV */
+	SSD16XX_SET_VGH = 0x01,
+	/* SSD16XX_SDV */
+	SSD16XX_SET_VSRC = 0x02,
+	/* SSD16XX_VCOM */
+	SSD16XX_SET_VCOM = 0x04,
+	/* SSD16XX_BSST, the number of bytes depends on the chip */
+	SSD16XX_SET_BSST = 0x08,
+};
+
+/*
+ * Voltages and other analog settings, raw register values.
+ */
+struct ssd16xx_power {
+	uint8_t flags;
+	uint8_t vgh;
+	uint8_t vsh1;
+	uint8_t vsh2;
+	uint8_t vsl;
+	uint8_t vcom;
+	uint8_t bsst[5];
+};
+
+/*
+ * A waveform, loaded into the controller before a refresh.
+ */
+struct ssd16xx_wf {
+	/* The LUT in the chip format, see gp_display_ssd16xx_luts.h */
+	const uint8_t *lut;
+	/* SSD16XX_BWC value, how the border is driven by this waveform */
+	uint8_t border;
+};
+
+/*
+ * Waveforms for a display.
+ *
+ * The same waveforms can be used for several displays.
+ */
+struct ssd16xx_waveforms {
+	struct ssd16xx_wf full;
+	struct ssd16xx_wf part;
+	/*
+	 * SSD16XX_EOPT value, SSD168x only, written after the OTP load which
+	 * sets it as well.
+	 */
+	uint8_t eopt;
+};
+
+/*
+ * Display description.
+ *
+ * Everything that depends on the display rather than on the controller.
+ */
+struct ssd16xx_panel {
+	enum ssd16xx_chip_id chip;
+	uint16_t w;
+	uint16_t h;
+	int dpi;
+	struct ssd16xx_power pwr;
+	const struct ssd16xx_waveforms *wf;
+};
+
+/*
+ * Initializes a display.
+ *
+ * @conn_id A connection name, see gp_display_conn.h.
+ * @panel A display description.
+ *
+ * @return A backend or NULL on failure.
+ */
+gp_backend *gp_ssd16xx_init(const char *conn_id, const struct ssd16xx_panel *panel);
 
 #endif /* GP_SSD16XX_H */

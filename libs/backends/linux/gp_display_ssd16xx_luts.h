@@ -199,4 +199,18 @@
 /* Frame rate byte, two groups per byte, the same value for both */
 #define WF_FR(val) (((val) << 4) | (val))
 
+/*
+ * Border waveform control (SSD16XX_BWC) values.
+ *
+ * The full refresh drives the border with the W -> W waveform (LUT3), which
+ * is balanced and ends white. The partial refresh leaves the border floating,
+ * it's not driven at all. A fixed level makes the border dark, driving it with
+ * the B -> W waveform in the partial refresh is not balanced and the border
+ * turns dark once analog is turned off.
+ *
+ * Measured on WeAct 2.9, WeAct 2.13 (SSD1680) and WaveShare 3.7 (SSD1677).
+ */
+#define WF_BORDER_FULL 0x03
+#define WF_BORDER_PART 0xc0
+
 #endif /* GP_DISPLAY_SSD16XX_LUTS_H */

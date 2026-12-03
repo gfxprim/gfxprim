@@ -74,7 +74,6 @@ gp_display_spi_cmd_data
 gp_display_st77xx_init
 gp_spi_send
 gp_st75256_init
-gp_ssd1677_init
-gp_ssd1680_init
+gp_ssd16xx_init
 gp_gpio_edge_read
 gp_backend_ev_get
