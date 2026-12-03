@@ -84,14 +84,14 @@
 /*
  * Frame rate for all waveforms.
  */
-#define UC8179_FRAME_RATE UC8179_PLL_70HZ
+#define UC8179_FRAME_RATE UC8179_PLL_50HZ
 
 /*
  * Net number of frames a pixel that changes is driven for.
  *
  * Has to be even, the full refresh splits it into two phases.
  */
-#define UC8179_DRIVE_FRAMES 14
+#define UC8179_DRIVE_FRAMES 10
 
 _Static_assert(UC8179_DRIVE_FRAMES % 2 == 0, "UC8179_DRIVE_FRAMES has to be even");
 
@@ -99,7 +99,7 @@ _Static_assert(UC8179_DRIVE_FRAMES % 2 == 0, "UC8179_DRIVE_FRAMES has to be even
  * How long the full refresh shows the inverse image and how long it drives the
  * new image at the end.
  */
-#define UC8179_ERASE_FRAMES 14
+#define UC8179_ERASE_FRAMES 10
 
 /* Number of groups used in the KW mode */
 #define UC8179_LUT_GROUPS 7
