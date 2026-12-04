@@ -152,6 +152,14 @@ enum st7565_cmds {
 	ST75256_ANALOG_CIRCUIT_SET = 0x32,
 
 	/**
+	 * Sets booster level, followed by a byte.
+	 *
+	 * 0xfa - x8
+	 * 0xfb - x10
+	 */
+	ST75256_BOOSTER_LEVEL = 0x51,
+
+	/**
 	 * Enables/disables OTP auto read.
 	 *
 	 * Followed by a single byte.
@@ -307,9 +315,6 @@ static void st75256_init(struct gp_display_spi *disp, uint16_t contrast, uint8_t
 	gp_display_spi_cmd_data(disp, ST75256_PWR_CTRL, 0x0b);
 	usleep(1000);
 
-	/* Booster 10x */
-	gp_display_spi_cmd_data(disp, 0x51, 0xfb);
-
 	/* Sets contrast */
 	gp_display_spi_cmd(disp, ST75256_SET_VOP);
 	gp_display_spi_data(disp, contrast & 0x3f);
@@ -318,10 +323,19 @@ static void st75256_init(struct gp_display_spi *disp, uint16_t contrast, uint8_t
 	/* Set gray levels */
 	set_gray_level(disp, 0x0f, 0x14);
 
+	/* Analog circuit and booster are extension 2 commands */
+	gp_display_spi_cmd(disp, ST75256_EXT2);
+
+	/* Booster efficiency level 1, bias 1/12 */
 	gp_display_spi_cmd(disp, ST75256_ANALOG_CIRCUIT_SET);
 	gp_display_spi_data(disp, 0x00);
 	gp_display_spi_data(disp, 0x01);
-	gp_display_spi_data(disp, 0x01);
+	gp_display_spi_data(disp, 0x02);
+
+	/* Booster 10x */
+	gp_display_spi_cmd_data(disp, ST75256_BOOSTER_LEVEL, 0xfb);
+
+	gp_display_spi_cmd(disp, ST75256_EXT1);
 
 	/* Set 1bpp or 2bpp mode */
 	gp_display_spi_cmd_data(disp, ST75256_DISP_MODE, bpp == 1 ? 0x10 : 0x11);
