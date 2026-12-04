@@ -599,6 +599,8 @@ free:
 
 static int modeset(struct backend_drm_priv *priv)
 {
+	priv->saved_crtc.crtc_id = priv->crtc_id;
+
 	if (ioctl(priv->drm_fd, DRM_IOCTL_MODE_GETCRTC, &priv->saved_crtc)) {
 		GP_DEBUG(1, "ioctl() DRM_IOCTL_MODE_GETCRTC failed: %s", strerror(errno));
 		priv->no_crtc_restore = 1;
@@ -625,6 +627,16 @@ static int modereset(struct backend_drm_priv *priv)
 {
 	if (priv->no_crtc_restore)
 		return 0;
+
+	/*
+	 * GETCRTC does not return the connectors, setting a mode requires
+	 * them. Restore the mode on our connector, if the crtc was not active
+	 * it's disabled.
+	 */
+	if (priv->saved_crtc.mode_valid) {
+		priv->saved_crtc.set_connectors_ptr = (uint64_t)(unsigned long)&priv->connector_id;
+		priv->saved_crtc.count_connectors = 1;
+	}
 
 	if (ioctl(priv->drm_fd, DRM_IOCTL_MODE_SETCRTC, &priv->saved_crtc)) {
 		GP_DEBUG(1, "ioctl() DRM_IOCTL_MODE_SETCRTC failed; %s", strerror(errno));
