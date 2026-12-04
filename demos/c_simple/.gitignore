@@ -47,4 +47,5 @@ unicodetest
 backend_cursor
 elf_note
 update_rect_test
+update_rect_grow
 backend_custom_poll

@@ -29,7 +29,7 @@ APPS=backend_example loaders_example loaders filters_symmetry gfx_koch\
      zip_container backend_timers memory_io data_storage\
      vector matrix proxy_backend bbox backend_tasks json_writer\
      draw_glyph dpi_check unicodetest backend_cursor json_writer_file\
-     elf_note update_rect_test backend_custom_poll
+     elf_note update_rect_test backend_custom_poll update_rect_grow
 
 ifneq ($(SDL_CONFIG),)
 APPS+=SDL_glue
@@ -42,6 +42,7 @@ SDL2_glue: LDLIBS+=$(shell sdl2-config --libs)
 endif
 
 update_rect_test: LDLIBS+=-lgfxprim-backends
+update_rect_grow: LDLIBS+=-lgfxprim-backends
 backend_tasks: LDLIBS+=-lgfxprim-backends
 proxy_backend: LDLIBS+=-lgfxprim-backends
 showimage: LDLIBS+=-lgfxprim-backends -lgfxprim-loaders
