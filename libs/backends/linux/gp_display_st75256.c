@@ -387,9 +387,9 @@ static void st75256_2bpp_repaint_part(gp_backend *self,
                                       gp_coord x1, gp_coord y1)
 {
 	struct gp_display_spi *disp = GP_BACKEND_PRIV(self);
-	/* round the x coordinates to whole bytes */
-	unsigned int min_x = (x0)/4;
-	unsigned int max_x = (x1+3)/4;
+	/* round the inclusive x coordinates to whole bytes */
+	unsigned int min_x = x0/4;
+	unsigned int max_x = x1/4;
 	unsigned int width = max_x - min_x + 1;
 	unsigned int row_w = (disp->w+3)/4;
 	int y;
@@ -408,9 +408,9 @@ static void st75256_1bpp_repaint_part(gp_backend *self,
                                       gp_coord x1, gp_coord y1)
 {
 	struct gp_display_spi *disp = GP_BACKEND_PRIV(self);
-	/* round the x coordinates to whole bytes */
+	/* round the inclusive x coordinates to whole bytes */
 	unsigned int min_x = x0/8;
-	unsigned int max_x = (x1+7)/8;
+	unsigned int max_x = x1/8;
 	unsigned int width = max_x - min_x + 1;
 	unsigned int row_w = (disp->w + 7)/8;
 	int y;
