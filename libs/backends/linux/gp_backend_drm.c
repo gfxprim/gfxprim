@@ -389,11 +389,91 @@ static void drm_move_cursor(void *priv, uint32_t x, uint32_t y)
 #define CONNECTOR_STATUS_CONNECTED 1
 
 /*
+ * Returns 1 if the crtc is not driving a display, i.e. no mode is set.
+ */
+static int crtc_is_free(int drm_fd, uint32_t crtc_id)
+{
+	struct drm_mode_crtc crtc = {
+		.crtc_id = crtc_id,
+	};
+
+	if (ioctl(drm_fd, DRM_IOCTL_MODE_GETCRTC, &crtc)) {
+		GP_DEBUG(1, "ioctl() DRM_IOCTL_MODE_GETCRTC failed: %s", strerror(errno));
+		return 0;
+	}
+
+	return !crtc.mode_valid;
+}
+
+/*
+ * Returns the crtc the encoder is currently driving. If the encoder is not
+ * active returns one of the crtcs it can drive, preferring crtcs that are not
+ * driving another display. Returns 0 if there is no such crtc.
+ */
+static uint32_t encoder_crtc(int drm_fd, uint32_t encoder_id,
+                             const uint32_t *crtc_ids, uint32_t count_crtcs)
+{
+	struct drm_mode_get_encoder enc = {
+		.encoder_id = encoder_id
+	};
+	uint32_t i, crtc_id = 0;
+
+	if (ioctl(drm_fd, DRM_IOCTL_MODE_GETENCODER, &enc)) {
+		GP_DEBUG(1, "ioctl() DRM_IOCTL_MODE_GETENCODER failed: %s", strerror(errno));
+		return 0;
+	}
+
+	if (enc.crtc_id)
+		return enc.crtc_id;
+
+	for (i = 0; i < count_crtcs && i < 32; i++) {
+		if (!(enc.possible_crtcs & (1u << i)))
+			continue;
+
+		if (crtc_is_free(drm_fd, crtc_ids[i]))
+			return crtc_ids[i];
+
+		if (!crtc_id)
+			crtc_id = crtc_ids[i];
+	}
+
+	return crtc_id;
+}
+
+/*
+ * Returns a crtc for the connector, the currently used one if the connector is
+ * active, otherwise a crtc one of the connector encoders can drive.
+ */
+static uint32_t connector_crtc(int drm_fd, struct drm_mode_get_connector *conn,
+                               const uint32_t *crtc_ids, uint32_t count_crtcs)
+{
+	const uint32_t *encoder_ids = (void*)(unsigned long)conn->encoders_ptr;
+	uint32_t i, crtc_id ;
+
+	if (conn->encoder_id) {
+		GP_DEBUG(1, "Trying current connector encoder %u", (unsigned)conn->encoder_id);
+		crtc_id = encoder_crtc(drm_fd, conn->encoder_id, crtc_ids, count_crtcs);
+		if (crtc_id)
+			return crtc_id;
+	}
+
+	for (i = 0; i < conn->count_encoders; i++) {
+		GP_DEBUG(1, "Trying connector encoder %u", (unsigned)encoder_ids[i]);
+		crtc_id = encoder_crtc(drm_fd, encoder_ids[i], crtc_ids, count_crtcs);
+		if (crtc_id)
+			return crtc_id;
+	}
+
+	return 0;
+}
+
+/*
  * Iterate through available connectors until we find something that is connected.
  */
 static int init_drm(struct backend_drm_priv *priv)
 {
 	struct drm_mode_card_res res = {};
+	uint32_t *connector_ids = NULL, *crtc_ids = NULL;
 	int ret = 1;
 	uint32_t i;
 	int drm_fd = priv->drm_fd;
@@ -403,17 +483,19 @@ static int init_drm(struct backend_drm_priv *priv)
 		return 1;
 	}
 
-	if (!res.count_connectors) {
-		GP_WARN("No connectors found!");
+	if (!res.count_connectors || !res.count_crtcs) {
+		GP_WARN("No connectors or crtcs found!");
 		return 1;
 	}
 
-	res.connector_id_ptr = (uint64_t)(unsigned long)malloc(res.count_connectors*sizeof(uint32_t));
-	if (!res.connector_id_ptr)
-		return 1;
+	connector_ids = malloc(res.count_connectors * sizeof(uint32_t));
+	crtc_ids = malloc(res.count_crtcs * sizeof(uint32_t));
+	if (!connector_ids || !crtc_ids)
+		goto free;
 
+	res.connector_id_ptr = (uint64_t)(unsigned long)connector_ids;
+	res.crtc_id_ptr = (uint64_t)(unsigned long)crtc_ids;
 	res.count_fbs = 0;
-	res.count_crtcs = 0;
 	res.count_encoders = 0;
 
 	if (ioctl(drm_fd, DRM_IOCTL_MODE_GETRESOURCES, &res)) {
@@ -421,12 +503,11 @@ static int init_drm(struct backend_drm_priv *priv)
 		goto free;
 	}
 
-	uint32_t *connector_ids = (void*)res.connector_id_ptr;
-
 	for (i = 0; i < res.count_connectors; i++) {
 		struct drm_mode_get_connector conn = {
 			.connector_id = connector_ids[i]
 		};
+		uint32_t crtc_id;
 
 		if (ioctl(drm_fd, DRM_IOCTL_MODE_GETCONNECTOR, &conn)) {
 			GP_DEBUG(1, "ioctl() DRM_IOCTL_MODE_GETCONNECTOR failed: %s", strerror(errno));
@@ -443,80 +524,75 @@ retry:
 			continue;
 		}
 
+		if (!conn.count_encoders) {
+			GP_DEBUG(2, "No ecncoders for connector %u", (unsigned)connector_ids[i]);
+			continue;
+		}
+
 		conn.count_props = 0;
-		conn.count_encoders = 0;
 
 		uint32_t count_modes = conn.count_modes;
+		uint32_t count_encoders = conn.count_encoders;
 
-		conn.modes_ptr = (uint64_t)malloc(conn.count_modes*sizeof(struct drm_mode_modeinfo));
-		if (!conn.modes_ptr)
+		conn.modes_ptr = (uint64_t)(unsigned long)malloc(count_modes * sizeof(struct drm_mode_modeinfo));
+		conn.encoders_ptr = (uint64_t)(unsigned long)malloc(count_encoders * sizeof(uint32_t));
+		if (!conn.modes_ptr || !conn.encoders_ptr) {
+			free((void*)conn.modes_ptr);
+			free((void*)conn.encoders_ptr);
 			goto free;
+		}
 
 		if (ioctl(drm_fd, DRM_IOCTL_MODE_GETCONNECTOR, &conn)) {
 			GP_DEBUG(1, "ioctl() DRM_IOCTL_MODE_GETCONNECTOR failed: %s", strerror(errno));
 			free((void*)conn.modes_ptr);
+			free((void*)conn.encoders_ptr);
 			goto free;
 		}
 
-		if (conn.count_modes != count_modes) {
-			GP_DEBUG(1, "conn.count_modes changed, possibly hotplug happened, retrying");
+		if (conn.count_modes != count_modes || conn.count_encoders != count_encoders) {
+			GP_DEBUG(1, "Connector changed, possibly hotplug happened, retrying");
 			free((void*)conn.modes_ptr);
+			free((void*)conn.encoders_ptr);
 			goto retry;
 		}
 
-		priv->connector_id = connector_ids[i];
+		crtc_id = connector_crtc(drm_fd, &conn, crtc_ids, res.count_crtcs);
+		free((void*)conn.encoders_ptr);
 
-		struct drm_mode_modeinfo *modes = (void*)conn.modes_ptr;
+		if (!crtc_id) {
+			GP_DEBUG(1, "No crtc for connector %u", (unsigned)connector_ids[i]);
+			free((void*)conn.modes_ptr);
+			continue;
+		}
+
+		struct drm_mode_modeinfo *modes = (void*)(unsigned long)conn.modes_ptr;
 
 		GP_DEBUG(1, "Have mode %ux%u", (unsigned)modes[0].hdisplay, modes[0].vdisplay);
 
+		priv->connector_id = connector_ids[i];
+		priv->crtc_id = crtc_id;
 		priv->mm_width = conn.mm_width;
 		priv->mm_height = conn.mm_height;
-
 		priv->mode = modes[0];
 
-		if (conn.encoder_id) {
-			struct drm_mode_get_encoder enc = {
-				.encoder_id = conn.encoder_id
-			};
+		free((void*)conn.modes_ptr);
 
-			GP_DEBUG(1, "Trying current connector encoder %u", (unsigned)conn.encoder_id);
+		if (mmap_fb(priv, &priv->fbs[0]))
+			goto free;
 
-			if (ioctl(drm_fd, DRM_IOCTL_MODE_GETENCODER, &enc)) {
-				GP_DEBUG(1, "ioctl() DRM_IOCTL_MODE_GETENCODER failed: %s", strerror(errno));
-				free((void*)conn.modes_ptr);
-				goto free;
-			}
-
-			if (!enc.crtc_id) {
-				GP_DEBUG(1, "No crtc_id for conn.encoder_id %u", (unsigned)conn.encoder_id);
-				free((void*)conn.modes_ptr);
-				continue;
-			}
-
-			priv->crtc_id = enc.crtc_id;
-
-			free((void*)conn.modes_ptr);
-
-			if (mmap_fb(priv, &priv->fbs[0]))
-				goto free;
-
-			if (mmap_fb(priv, &priv->fbs[1])) {
-				munmap_fb(priv, &priv->fbs[0]);
-				goto free;
-			}
-
-			ret = 0;
+		if (mmap_fb(priv, &priv->fbs[1])) {
+			munmap_fb(priv, &priv->fbs[0]);
 			goto free;
 		}
 
-		GP_DEBUG(1, "No encoder for connector %u", (unsigned)connector_ids[i]);
-		free((void*)conn.modes_ptr);
+		ret = 0;
+		goto free;
 	}
 
 	GP_WARN("Haven't found any connected connector!");
 free:
-	free((void*)res.connector_id_ptr);
+	free(connector_ids);
+	free(crtc_ids);
 
 	return ret;
 }
