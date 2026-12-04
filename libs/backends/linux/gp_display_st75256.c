@@ -101,8 +101,8 @@ enum st7565_cmds {
 	/**
 	 * Set LCD Operating Voltage i.e. Contrast. Followed by two bytes.
 	 *
-	 * 0x00 - 0x3f Upper bytes of the contrast.
-	 * 0x00 - 0x07 Lower bytes of the contrast.
+	 * 0x00 - 0x3f Lower 6 bits of the contrast.
+	 * 0x00 - 0x07 Upper 3 bits of the contrast.
 	 */
 	ST75256_SET_VOP     = 0x81,
 
@@ -446,8 +446,8 @@ gp_backend *gp_display_st75256_init(const char *conn_id,
 		return NULL;
 	}
 
-	if (contrast > 0x03ff) {
-		GP_FATAL("Contrast out of bounds %u > 0x3ff", contrast);
+	if (contrast > 0x01ff) {
+		GP_FATAL("Contrast out of bounds %u > 0x1ff", contrast);
 		return NULL;
 	}
 
