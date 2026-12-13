@@ -16,6 +16,7 @@
  */
 
 #include <stddef.h>
+#include <string.h>
 #include <core/gp_common.h>
 #include <core/gp_compiler.h>
 
@@ -263,7 +264,21 @@ GP_WUR void *gp_vec_ins(void *self, size_t off, size_t len);
  * @param len A number of elements to append.
  * @return A (new) pointer to the vector.
  */
-GP_WUR void *gp_vec_expand(void *self, size_t len);
+static inline GP_WUR void *gp_vec_expand(void *self, size_t len)
+{
+	gp_vec *vec = GP_VEC(self);
+
+	if (len < vec->capacity - vec->length) {
+		vec->length += len;
+		return self;
+	}
+
+	vec = gp_vec_expand_(vec, len);
+	if (!vec)
+		return NULL;
+
+	return vec->payload;
+}
 
 /**
  * @brief Deletes a range from the vector.
@@ -317,9 +332,26 @@ GP_WUR void *gp_vec_shrink(void *self, size_t len);
  * vector buffer, which is useful for buffers that are reused several times.
  *
  * @param self A vector, may be NULL.
- * @param len A new length, less or equal to the current one.
+ * @param len A new length, less or equal to the current one, the vector is
+ *            left as it is otherwise.
  */
-void gp_vec_truncate(void *self, size_t len);
+static inline void gp_vec_truncate(void *self, size_t len)
+{
+	gp_vec *vec;
+
+	if (!self)
+		return;
+
+	vec = GP_VEC(self);
+
+	if (len > vec->length)
+		return;
+
+	memset(vec->payload + len * vec->unit, 0xff,
+	       (vec->length - len) * vec->unit);
+
+	vec->length = len;
+}
 
 /**
  * @brief Moves last object in vector to idx and shrinks the vector by one.

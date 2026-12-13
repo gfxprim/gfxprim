@@ -374,7 +374,6 @@ gp_utf_fallback
 gp_utf_is_space
 gp_vec_del
 gp_vec_dup
-gp_vec_expand
 gp_vec_expand_
 gp_vec_free
 gp_vec_ins

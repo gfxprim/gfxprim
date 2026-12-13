@@ -44,17 +44,6 @@ ret:
 	return self;
 }
 
-void *gp_vec_expand(void *self, size_t length)
-{
-	gp_vec *ret;
-
-	ret = gp_vec_expand_(GP_VEC(self), length);
-	if (!ret)
-		return NULL;
-
-	return (void*)ret->payload;
-}
-
 static void *vec_new(size_t len, size_t unit, size_t capacity)
 {
 	gp_vec *self = malloc(sizeof(gp_vec) + capacity	* unit);
@@ -162,27 +151,6 @@ gp_vec *gp_vec_shrink_(gp_vec *vec, size_t length)
 
 ret:
 	return vec;
-}
-
-void gp_vec_truncate(void *self, size_t length)
-{
-	gp_vec *vec;
-
-	if (!self)
-		return;
-
-	vec = GP_VEC(self);
-
-	if (length > vec->length) {
-		GP_WARN("Vector too short %zu truncate to %zu",
-			vec->length, length);
-		return;
-	}
-
-	memset(vec->payload + length * vec->unit, 0xff,
-	       (vec->length - length) * vec->unit);
-
-	vec->length = length;
 }
 
 void *gp_vec_shrink(void *self, size_t length)

@@ -11,7 +11,6 @@ gp_vec_move_shrink
 gp_vec_del
 gp_vec_resize
 gp_vec_shrink
-gp_vec_expand
 
 gp_vec_printf
 gp_vec_vprintf
