@@ -20,3 +20,4 @@ frame
 dialog_file
 focus
 graph
+log

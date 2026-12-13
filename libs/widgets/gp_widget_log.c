@@ -2,11 +2,13 @@
 
 /*
 
-   Copyright (c) 2014-2023 Cyril Hrubis <metan@ucw.cz>
+   Copyright (c) 2014-2026 Cyril Hrubis <metan@ucw.cz>
 
  */
 
 #include <string.h>
+#include <time.h>
+#include <inttypes.h>
 
 #include <utils/gp_vec.h>
 
@@ -14,13 +16,36 @@
 #include <widgets/gp_widget_ops.h>
 #include <widgets/gp_widget_render.h>
 
+#define DEFAULT_STAMP_FMT "%H:%M"
+#define DEFAULT_PREFIX_WIDTH 10
+
+/*
+ * A log line, the prefix and the text point into the data.
+ */
+struct log_entry {
+	gp_widget_log_line line;
+	char data[];
+};
+
 struct gp_widget_log {
 	gp_widget_tattr tattr;
 	unsigned int min_width;
 	unsigned int min_lines;
 
+	enum gp_widget_log_stamp_type stamp_type;
+	/* A strftime() format for time stamps, NULL for the default */
+	char *stamp_fmt;
+	gp_widget_log_stamp_fmt stamp_cb;
+	gp_widget_log_style stamp_style;
+	/* The widest stamp in characters for gp_widget_log_line_fmt(), -1 if not known */
+	int stamp_chars;
+
+	/* GP_TATTR_HALIGN bits, 0 for fit */
+	gp_widget_tattr prefix_align;
+	unsigned int prefix_width;
+
 	gp_cbuffer log;
-	char **logs;
+	struct log_entry **logs;
 };
 
 static unsigned int min_w(gp_widget *self, const gp_widget_render_ctx *ctx)
@@ -37,6 +62,266 @@ static unsigned int min_h(gp_widget *self, const gp_widget_render_ctx *ctx)
 	const gp_text_style *font = gp_widget_tattr_font(log->tattr, ctx);
 
 	return log->min_lines * (ctx->padd + gp_text_ascent(font)) + ctx->padd;
+}
+
+/*
+ * Formats a stamp into buf, an empty string for a zero stamp.
+ */
+static void stamp_fmt(gp_widget *self, uint64_t stamp, char *buf, size_t buf_size)
+{
+	struct gp_widget_log *log = GP_WIDGET_PAYLOAD(self);
+	const char *fmt = log->stamp_fmt ? log->stamp_fmt : DEFAULT_STAMP_FMT;
+	struct tm tm;
+	time_t t;
+	size_t len;
+
+	buf[0] = 0;
+
+	if (!stamp)
+		return;
+
+	switch (log->stamp_type) {
+	case GP_WIDGET_LOG_STAMP_NONE:
+	break;
+	case GP_WIDGET_LOG_STAMP_TIME:
+	case GP_WIDGET_LOG_STAMP_TIME_MS:
+		t = log->stamp_type == GP_WIDGET_LOG_STAMP_TIME ? stamp : stamp / 1000;
+
+		if (!localtime_r(&t, &tm))
+			return;
+
+		len = strftime(buf, buf_size, fmt, &tm);
+		if (!len) {
+			buf[0] = 0;
+			return;
+		}
+
+		if (log->stamp_type == GP_WIDGET_LOG_STAMP_TIME_MS)
+			snprintf(buf + len, buf_size - len, ".%03u", (unsigned int)(stamp % 1000));
+	break;
+	case GP_WIDGET_LOG_STAMP_UINT:
+		snprintf(buf, buf_size, "%" PRIu64, stamp);
+	break;
+	case GP_WIDGET_LOG_STAMP_CUSTOM:
+		if (log->stamp_cb)
+			log->stamp_cb(self, stamp, buf, buf_size);
+	break;
+	}
+}
+
+static const gp_text_style *style_font(struct gp_widget_log *log,
+                                       const gp_widget_render_ctx *ctx,
+                                       gp_widget_log_style style)
+{
+	gp_widget_tattr attr = log->tattr | (style.tattr & (GP_TATTR_BOLD | GP_TATTR_MONO));
+
+	return gp_widget_tattr_font(attr, ctx);
+}
+
+static gp_pixel style_color(const gp_widget_render_ctx *ctx, gp_widget_log_style style)
+{
+	return gp_widgets_color(ctx, style.color);
+}
+
+/*
+ * Column layout, computed for each render since it depends on the fonts.
+ */
+struct layout {
+	const gp_widget_render_ctx *ctx;
+	gp_widget *self;
+	/* Text width without padding */
+	gp_size line_w;
+	gp_size space_w;
+	/* Stamp column width including a space, 0 if no stamp is shown */
+	gp_size stamp_w;
+	/* Prefix column width including a space, 0 for fit */
+	gp_size prefix_w;
+};
+
+static void layout_init(struct layout *layout, gp_widget *self,
+                        const gp_widget_render_ctx *ctx, gp_size line_w)
+{
+	struct gp_widget_log *log = GP_WIDGET_PAYLOAD(self);
+	const gp_text_style *font = gp_widget_tattr_font(log->tattr, ctx);
+	const gp_text_style *stamp_font = style_font(log, ctx, log->stamp_style);
+	gp_widget_log_style bold = {.tattr = GP_TATTR_BOLD};
+	gp_cbuffer_iter iter;
+	char buf[64];
+
+	layout->ctx = ctx;
+	layout->self = self;
+	layout->line_w = line_w;
+	layout->space_w = gp_text_wbbox(font, " ");
+	layout->stamp_w = 0;
+	layout->prefix_w = 0;
+
+	/* The stamp column fits the widest stamp in the log */
+	if (log->stamp_type != GP_WIDGET_LOG_STAMP_NONE) {
+		GP_CBUFFER_FOREACH(&log->log, &iter) {
+			stamp_fmt(self, log->logs[iter.idx]->line.stamp, buf, sizeof(buf));
+
+			if (buf[0]) {
+				layout->stamp_w = GP_MAX(layout->stamp_w,
+				                         gp_text_wbbox(stamp_font, buf) + layout->space_w);
+			}
+		}
+	}
+
+	/* Prefixes are usually bold, make sure that they fit */
+	if (log->prefix_align) {
+		layout->prefix_w = gp_text_avg_width(style_font(log, ctx, bold), log->prefix_width) +
+		                   layout->space_w;
+	}
+}
+
+/*
+ * Returns the text offset for a line, the prefix may push it to the right.
+ */
+static gp_size text_x(struct layout *layout, const gp_widget_log_line *line)
+{
+	struct gp_widget_log *log = GP_WIDGET_PAYLOAD(layout->self);
+	gp_size prefix_w = 0;
+
+	if (line->prefix) {
+		const gp_text_style *font = style_font(log, layout->ctx, line->prefix_style);
+
+		prefix_w = gp_text_wbbox(font, line->prefix) + layout->space_w;
+	}
+
+	return layout->stamp_w + GP_MAX(prefix_w, layout->prefix_w);
+}
+
+/*
+ * Wrapped lines continue at the text column unless it's too far to the right.
+ */
+static gp_size text_indent(struct layout *layout, gp_size tx)
+{
+	return tx <= layout->line_w / 2 ? tx : 0;
+}
+
+/*
+ * Returns how many bytes of the text fit into width, never splits an UTF-8
+ * character. With force at least one character is returned.
+ */
+static size_t text_fit(const gp_text_style *font, const char *text, gp_size width, int force)
+{
+	size_t chars = gp_text_fit_width(font, text, width);
+
+	while (chars && ((unsigned char)text[chars] & 0xc0) == 0x80)
+		chars--;
+
+	if (!chars && force && *text) {
+		chars = 1;
+		while (((unsigned char)text[chars] & 0xc0) == 0x80)
+			chars++;
+	}
+
+	return chars;
+}
+
+/*
+ * Returns the number of rows a log line takes.
+ */
+static size_t line_rows(struct layout *layout, const gp_widget_log_line *line)
+{
+	struct gp_widget_log *log = GP_WIDGET_PAYLOAD(layout->self);
+	const gp_text_style *font = style_font(log, layout->ctx, line->text_style);
+	gp_size tx = text_x(layout, line);
+	gp_size indent = text_indent(layout, tx);
+	const char *text = line->text;
+	size_t rows = 1;
+
+	if (tx < layout->line_w)
+		text += text_fit(font, text, layout->line_w - tx, 0);
+
+	while (*text) {
+		text += text_fit(font, text, layout->line_w - indent, 1);
+		rows++;
+	}
+
+	return rows;
+}
+
+/*
+ * Renders rows of a log line, skips the first skip rows.
+ *
+ * Returns the y coordinate after the last rendered row.
+ */
+static gp_coord render_line(struct layout *layout, const gp_widget_log_line *line,
+                            gp_coord x, gp_coord y, gp_size row_h,
+                            size_t skip, size_t max_rows)
+{
+	struct gp_widget_log *log = GP_WIDGET_PAYLOAD(layout->self);
+	const gp_widget_render_ctx *ctx = layout->ctx;
+	const gp_text_style *font = style_font(log, ctx, line->text_style);
+	gp_pixel color = style_color(ctx, line->text_style);
+	int flags = GP_VALIGN_BELOW | GP_ALIGN_RIGHT;
+	gp_size tx = text_x(layout, line);
+	gp_size indent = text_indent(layout, tx);
+	const char *text = line->text;
+	size_t chars;
+
+	/* The first row has the stamp and the prefix */
+	chars = tx < layout->line_w ? text_fit(font, text, layout->line_w - tx, 0) : 0;
+
+	if (!skip) {
+		char buf[64];
+
+		stamp_fmt(layout->self, line->stamp, buf, sizeof(buf));
+
+		if (buf[0]) {
+			gp_print(ctx->buf, style_font(log, ctx, log->stamp_style), x, y, flags,
+			         style_color(ctx, log->stamp_style), ctx->fg_color, "%s", buf);
+		}
+
+		if (line->prefix) {
+			const gp_text_style *prefix_font = style_font(log, ctx, line->prefix_style);
+			gp_coord px = x + layout->stamp_w;
+
+			if (log->prefix_align != GP_TATTR_LEFT) {
+				gp_size w = gp_text_wbbox(prefix_font, line->prefix) + layout->space_w;
+
+				if (w < layout->prefix_w) {
+					gp_size off = layout->prefix_w - w;
+
+					px += log->prefix_align == GP_TATTR_CENTER ? off / 2 : off;
+				}
+			}
+
+			gp_print(ctx->buf, prefix_font, px, y, flags,
+			         style_color(ctx, line->prefix_style), ctx->fg_color,
+			         "%s", line->prefix);
+		}
+
+		if (chars) {
+			gp_print(ctx->buf, font, x + tx, y, flags, color, ctx->fg_color,
+			         "%.*s", (int)chars, text);
+		}
+
+		y += row_h;
+		max_rows--;
+	} else {
+		skip--;
+	}
+
+	text += chars;
+
+	while (*text && max_rows) {
+		chars = text_fit(font, text, layout->line_w - indent, 1);
+
+		if (skip) {
+			skip--;
+		} else {
+			gp_print(ctx->buf, font, x + indent, y, flags, color, ctx->fg_color,
+			         "%.*s", (int)chars, text);
+			y += row_h;
+			max_rows--;
+		}
+
+		text += chars;
+	}
+
+	return y;
 }
 
 static void render(gp_widget *self, const gp_offset *offset,
@@ -63,6 +348,10 @@ static void render(gp_widget *self, const gp_offset *offset,
 	if (!gp_cbuffer_used(&log->log))
 		return;
 
+	struct layout layout;
+
+	layout_init(&layout, self, ctx, line_w);
+
 	/* Figure out how many lines we can fit into the box first */
 	size_t box_lines = (h - ctx->padd) / line_h;
 	size_t cur_line = 0;
@@ -73,12 +362,7 @@ static void render(gp_widget *self, const gp_offset *offset,
 		if (cur_line >= box_lines)
 			break;
 
-		const char *text = log->logs[iter.idx];
-
-		size_t str_width = gp_text_wbbox(font, text);
-		size_t lines_per_str = GP_MAX((size_t)1, str_width / line_w + !!(str_width % line_w));
-
-		cur_line += lines_per_str;
+		cur_line += line_rows(&layout, &log->logs[iter.idx]->line);
 	}
 
 	size_t render_lines = GP_MIN(cur_line, box_lines);
@@ -92,36 +376,19 @@ static void render(gp_widget *self, const gp_offset *offset,
 	size_t first = gp_cbuffer_used(&log->log) - count;
 
 	GP_CBUFFER_FORRANGE(&log->log, &iter, first, count) {
-		const char *line = log->logs[iter.idx];
-		size_t line_len = strlen(line);
+		const gp_widget_log_line *line = &log->logs[iter.idx]->line;
+		size_t rows = line_rows(&layout, line);
+		size_t skip = GP_MIN(off_lines, rows);
+		size_t draw = GP_MIN(rows - skip, render_lines);
 
-		for (;;) {
-			if (!render_lines)
-				return;
+		if (draw)
+			y = render_line(&layout, line, x, y, line_h, skip, draw);
 
-			size_t chars = gp_text_fit_width(font, line, line_w);
+		off_lines -= skip;
+		render_lines -= draw;
 
-			if (off_lines) {
-				line_len -= chars;
-				line += chars;
-				off_lines--;
-				continue;
-			}
-
-			gp_print(ctx->buf, font, x, y,
-			         GP_VALIGN_BELOW|GP_ALIGN_RIGHT,
-				 ctx->text_color, ctx->fg_color,
-				 "%.*s", (int)chars, line);
-
-			y += line_h;
-			render_lines--;
-
-			line_len -= chars;
-			line += chars;
-
-			if (!line_len)
-				break;
-		}
+		if (!render_lines)
+			return;
 	}
 }
 
@@ -129,6 +396,10 @@ enum keys {
 	MAX_LOGS,
 	MIN_LINES,
 	MIN_WIDTH,
+	PREFIX_ALIGN,
+	PREFIX_WIDTH,
+	STAMP,
+	STAMP_FMT,
 	TATTR,
 };
 
@@ -136,6 +407,10 @@ static const gp_json_obj_attr attrs[] = {
 	GP_JSON_OBJ_ATTR_IDX(MAX_LOGS, "max_logs", GP_JSON_INT),
 	GP_JSON_OBJ_ATTR_IDX(MIN_LINES, "min_lines", GP_JSON_INT),
 	GP_JSON_OBJ_ATTR_IDX(MIN_WIDTH, "min_width", GP_JSON_INT),
+	GP_JSON_OBJ_ATTR_IDX(PREFIX_ALIGN, "prefix_align", GP_JSON_STR),
+	GP_JSON_OBJ_ATTR_IDX(PREFIX_WIDTH, "prefix_width", GP_JSON_INT),
+	GP_JSON_OBJ_ATTR_IDX(STAMP, "stamp", GP_JSON_STR),
+	GP_JSON_OBJ_ATTR_IDX(STAMP_FMT, "stamp_fmt", GP_JSON_STR),
 	GP_JSON_OBJ_ATTR_IDX(TATTR, "tattr", GP_JSON_STR),
 };
 
@@ -144,12 +419,44 @@ static const gp_json_obj obj_filter = {
 	.attr_cnt = GP_ARRAY_SIZE(attrs),
 };
 
+static const char *const stamp_types[] = {
+	[GP_WIDGET_LOG_STAMP_NONE] = "none",
+	[GP_WIDGET_LOG_STAMP_TIME] = "time",
+	[GP_WIDGET_LOG_STAMP_TIME_MS] = "time_ms",
+	[GP_WIDGET_LOG_STAMP_UINT] = "uint",
+};
+
+/* Indexed by the GP_TATTR_HALIGN bits */
+static const char *const prefix_aligns[] = {
+	[0] = "fit",
+	[GP_TATTR_LEFT] = "left",
+	[GP_TATTR_CENTER] = "center",
+	[GP_TATTR_RIGHT] = "right",
+};
+
+static int str_idx(const char *const strs[], size_t cnt, const char *str)
+{
+	size_t i;
+
+	for (i = 0; i < cnt; i++) {
+		if (!strcmp(strs[i], str))
+			return i;
+	}
+
+	return -1;
+}
+
 static gp_widget *json_to_log(gp_json_reader *json, gp_json_val *val, gp_widget_json_ctx *ctx)
 {
 	int width = 80;
 	int lines = 25;
 	int max_logs = 0;
+	int stamp = GP_WIDGET_LOG_STAMP_NONE;
+	int prefix_align = 0;
+	int prefix_width = DEFAULT_PREFIX_WIDTH;
+	char *fmt = NULL;
 	gp_widget_tattr attr = 0;
+	gp_widget *ret;
 
 	(void)ctx;
 
@@ -157,24 +464,49 @@ static gp_widget *json_to_log(gp_json_reader *json, gp_json_val *val, gp_widget_
 		switch (val->idx) {
 		case MAX_LOGS:
 			max_logs = val->val_int;
-			if (lines <= 0) {
+			if (max_logs <= 0) {
 				gp_json_warn(json, "Invalid max logs %i", max_logs);
-				return NULL;
+				goto err;
 			}
 		break;
 		case MIN_LINES:
 			lines = val->val_int;
 			if (lines <= 0) {
 				gp_json_warn(json, "Invalid min lines %i", lines);
-				return NULL;
+				goto err;
 			}
 		break;
 		case MIN_WIDTH:
 			width = val->val_int;
 			if (width <= 0) {
-				gp_json_warn(json, "Invalid min width %i", lines);
-				return NULL;
+				gp_json_warn(json, "Invalid min width %i", width);
+				goto err;
 			}
+		break;
+		case PREFIX_ALIGN:
+			prefix_align = str_idx(prefix_aligns, GP_ARRAY_SIZE(prefix_aligns), val->val_str);
+			if (prefix_align < 0) {
+				gp_json_warn(json, "Invalid prefix align '%s'", val->val_str);
+				prefix_align = 0;
+			}
+		break;
+		case PREFIX_WIDTH:
+			prefix_width = val->val_int;
+			if (prefix_width < 0) {
+				gp_json_warn(json, "Invalid prefix width %i", prefix_width);
+				prefix_width = DEFAULT_PREFIX_WIDTH;
+			}
+		break;
+		case STAMP:
+			stamp = str_idx(stamp_types, GP_ARRAY_SIZE(stamp_types), val->val_str);
+			if (stamp < 0) {
+				gp_json_warn(json, "Invalid stamp type '%s'", val->val_str);
+				stamp = GP_WIDGET_LOG_STAMP_NONE;
+			}
+		break;
+		case STAMP_FMT:
+			free(fmt);
+			fmt = strdup(val->val_str);
 		break;
 		case TATTR:
 			if (gp_widget_tattr_parse(val->val_str, &attr, GP_TATTR_FONT | GP_TATTR_HALIGN))
@@ -183,15 +515,26 @@ static gp_widget *json_to_log(gp_json_reader *json, gp_json_val *val, gp_widget_
 		}
 	}
 
-	gp_widget *ret = gp_widget_log_new(attr, width, lines, max_logs);
+	ret = gp_widget_log_new(attr, width, lines, max_logs);
+	if (!ret)
+		goto err;
+
+	gp_widget_log_stamp_set(ret, stamp, fmt);
+	gp_widget_log_prefix_set(ret, prefix_align, prefix_width);
+	free(fmt);
 
 	return ret;
+err:
+	free(fmt);
+	return NULL;
 }
 
 static void free_(gp_widget *self)
 {
 	struct gp_widget_log *log = GP_WIDGET_PAYLOAD(self);
 	gp_cbuffer_iter iter;
+
+	free(log->stamp_fmt);
 
 	if (!log->logs)
 		return;
@@ -211,24 +554,231 @@ struct gp_widget_ops gp_widget_log_ops = {
 	.id = "log",
 };
 
-void gp_widget_log_append(gp_widget *self, const char *text)
+void gp_widget_log_line_append(gp_widget *self, const gp_widget_log_line *line)
 {
 	GP_WIDGET_TYPE_ASSERT(self, GP_WIDGET_LOG, );
 	struct gp_widget_log *log = GP_WIDGET_PAYLOAD(self);
-	char *str;
+	size_t prefix_len = line->prefix ? strlen(line->prefix) + 1 : 0;
+	size_t text_len = strlen(line->text) + 1;
+	struct log_entry *entry;
 
-	GP_DEBUG(3, "Appending to log widget (%p) '%s'", self, text);
+	GP_DEBUG(3, "Appending to log widget (%p) '%s'", self, line->text);
 
-	str = strdup(text);
-	if (!str) {
+	entry = malloc(sizeof(*entry) + prefix_len + text_len);
+	if (!entry) {
 		GP_DEBUG(3, "Malloc failed :(");
 		return;
 	}
 
+	entry->line = *line;
+
+	if (line->prefix) {
+		memcpy(entry->data, line->prefix, prefix_len);
+		entry->line.prefix = entry->data;
+	}
+
+	memcpy(entry->data + prefix_len, line->text, text_len);
+	entry->line.text = entry->data + prefix_len;
+
 	size_t idx = gp_cbuffer_append(&log->log);
 
 	free(log->logs[idx]);
-	log->logs[idx] = str;
+	log->logs[idx] = entry;
+	log->stamp_chars = -1;
+
+	gp_widget_redraw(self);
+}
+
+void gp_widget_log_append(gp_widget *self, const char *text)
+{
+	gp_widget_log_line line = {.text = text};
+
+	gp_widget_log_line_append(self, &line);
+}
+
+size_t gp_widget_log_lines(gp_widget *self)
+{
+	GP_WIDGET_TYPE_ASSERT(self, GP_WIDGET_LOG, 0);
+	struct gp_widget_log *log = GP_WIDGET_PAYLOAD(self);
+
+	return gp_cbuffer_used(&log->log);
+}
+
+const gp_widget_log_line *gp_widget_log_line_get(gp_widget *self, size_t idx)
+{
+	GP_WIDGET_TYPE_ASSERT(self, GP_WIDGET_LOG, NULL);
+	struct gp_widget_log *log = GP_WIDGET_PAYLOAD(self);
+
+	if (idx >= gp_cbuffer_used(&log->log))
+		return NULL;
+
+	size_t off = gp_cbuffer_off(&log->log, idx);
+
+	return &log->logs[off]->line;
+}
+
+/*
+ * The stamp column width in characters, the widget uses the widest stamp.
+ */
+static size_t stamp_chars(gp_widget *self)
+{
+	struct gp_widget_log *log = GP_WIDGET_PAYLOAD(self);
+	gp_cbuffer_iter iter;
+	size_t ret = 0;
+	char buf[64];
+
+	if (log->stamp_type == GP_WIDGET_LOG_STAMP_NONE)
+		return 0;
+
+	if (log->stamp_chars >= 0)
+		return log->stamp_chars;
+
+	GP_CBUFFER_FOREACH(&log->log, &iter) {
+		stamp_fmt(self, log->logs[iter.idx]->line.stamp, buf, sizeof(buf));
+		ret = GP_MAX(ret, gp_utf8_strlen(buf));
+	}
+
+	log->stamp_chars = ret;
+
+	return ret;
+}
+
+/*
+ * Appends to a buffer like snprintf(), the length counts truncated data too.
+ */
+struct fmt_buf {
+	char *buf;
+	size_t size;
+	size_t len;
+};
+
+static void fmt_str(struct fmt_buf *fb, const char *str)
+{
+	size_t len = strlen(str);
+
+	if (fb->len + 1 < fb->size) {
+		size_t cpy = GP_MIN(len, fb->size - fb->len - 1);
+
+		memcpy(fb->buf + fb->len, str, cpy);
+		fb->buf[fb->len + cpy] = 0;
+	}
+
+	fb->len += len;
+}
+
+static void fmt_spaces(struct fmt_buf *fb, size_t cnt)
+{
+	while (cnt--)
+		fmt_str(fb, " ");
+}
+
+size_t gp_widget_log_line_fmt(gp_widget *self, size_t idx, char *buf, size_t buf_size)
+{
+	const gp_widget_log_line *line = gp_widget_log_line_get(self, idx);
+	struct fmt_buf fb = {.buf = buf, .size = buf_size};
+	struct gp_widget_log *log;
+	size_t stamp_w;
+	char stamp[64];
+
+	if (buf_size)
+		buf[0] = 0;
+
+	if (!line)
+		return 0;
+
+	log = GP_WIDGET_PAYLOAD(self);
+	stamp_w = stamp_chars(self);
+
+	/* The stamp column, empty for zero stamps */
+	if (stamp_w) {
+		stamp_fmt(self, line->stamp, stamp, sizeof(stamp));
+		fmt_str(&fb, stamp);
+		fmt_spaces(&fb, stamp_w - gp_utf8_strlen(stamp) + 1);
+	}
+
+	/* The prefix column, longer prefixes push the text to the right */
+	if (log->prefix_align) {
+		const char *prefix = line->prefix ? line->prefix : "";
+		size_t len = gp_utf8_strlen(prefix);
+		size_t pad = len < log->prefix_width ? log->prefix_width - len : 0;
+		size_t before = 0;
+
+		if (log->prefix_align == GP_TATTR_RIGHT)
+			before = pad;
+		else if (log->prefix_align == GP_TATTR_CENTER)
+			before = pad / 2;
+
+		fmt_spaces(&fb, before);
+		fmt_str(&fb, prefix);
+		fmt_spaces(&fb, pad - before + 1);
+	} else if (line->prefix) {
+		fmt_str(&fb, line->prefix);
+		fmt_str(&fb, " ");
+	}
+
+	fmt_str(&fb, line->text);
+
+	return fb.len;
+}
+
+void gp_widget_log_stamp_set(gp_widget *self, enum gp_widget_log_stamp_type type,
+                             const char *fmt)
+{
+	GP_WIDGET_TYPE_ASSERT(self, GP_WIDGET_LOG, );
+	struct gp_widget_log *log = GP_WIDGET_PAYLOAD(self);
+	char *new_fmt = NULL;
+
+	if (type > GP_WIDGET_LOG_STAMP_UINT) {
+		GP_WARN("Invalid stamp type %i", type);
+		return;
+	}
+
+	if (fmt) {
+		new_fmt = strdup(fmt);
+		if (!new_fmt) {
+			GP_WARN("Malloc failed :(");
+			return;
+		}
+	}
+
+	free(log->stamp_fmt);
+	log->stamp_fmt = new_fmt;
+	log->stamp_type = type;
+	log->stamp_chars = -1;
+
+	gp_widget_redraw(self);
+}
+
+void gp_widget_log_stamp_fmt_set(gp_widget *self, gp_widget_log_stamp_fmt fmt)
+{
+	GP_WIDGET_TYPE_ASSERT(self, GP_WIDGET_LOG, );
+	struct gp_widget_log *log = GP_WIDGET_PAYLOAD(self);
+
+	log->stamp_cb = fmt;
+	log->stamp_type = GP_WIDGET_LOG_STAMP_CUSTOM;
+	log->stamp_chars = -1;
+
+	gp_widget_redraw(self);
+}
+
+void gp_widget_log_stamp_style_set(gp_widget *self, gp_widget_log_style style)
+{
+	GP_WIDGET_TYPE_ASSERT(self, GP_WIDGET_LOG, );
+	struct gp_widget_log *log = GP_WIDGET_PAYLOAD(self);
+
+	log->stamp_style = style;
+
+	gp_widget_redraw(self);
+}
+
+void gp_widget_log_prefix_set(gp_widget *self, gp_widget_tattr align,
+                              unsigned int width)
+{
+	GP_WIDGET_TYPE_ASSERT(self, GP_WIDGET_LOG, );
+	struct gp_widget_log *log = GP_WIDGET_PAYLOAD(self);
+
+	log->prefix_align = gp_widget_tattr_halign(align);
+	log->prefix_width = width;
 
 	gp_widget_redraw(self);
 }
@@ -258,14 +808,16 @@ gp_widget *gp_widget_log_new(gp_widget_tattr tattr,
 	log->tattr = tattr;
 	log->min_width = min_width;
 	log->min_lines = min_lines;
-	log->logs = malloc(sizeof(char **) * max_logs);
+	log->prefix_width = DEFAULT_PREFIX_WIDTH;
+	log->stamp_chars = -1;
+	log->logs = malloc(sizeof(*log->logs) * max_logs);
 
 	if (!log->logs) {
 		gp_widget_free(ret);
 		return NULL;
 	}
 
-	memset(log->logs, 0, sizeof(char **) * max_logs);
+	memset(log->logs, 0, sizeof(*log->logs) * max_logs);
 	gp_cbuffer_init(&log->log, max_logs);
 
 	return ret;

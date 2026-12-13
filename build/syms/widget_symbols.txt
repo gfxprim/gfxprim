@@ -168,8 +168,16 @@ gp_widget_layout_switch_new
 gp_widget_layout_switch_ops
 gp_widget_layout_switch_put
 gp_widget_log_append
+gp_widget_log_line_append
+gp_widget_log_line_fmt
+gp_widget_log_line_get
+gp_widget_log_lines
 gp_widget_log_new
 gp_widget_log_ops
+gp_widget_log_prefix_set
+gp_widget_log_stamp_fmt_set
+gp_widget_log_stamp_set
+gp_widget_log_stamp_style_set
 gp_widget_markup_new
 gp_widget_markup_ops
 gp_widget_markup_set
