@@ -27,6 +27,9 @@ gp_balloc
 gp_bfree
 gp_bclear
 
+gp_buf_grow_
+gp_buf_free
+
 gp_json_obj_first_filter
 gp_json_obj_next
 gp_json_obj_skip

@@ -1,4 +1,5 @@
 # Utils testsuite
+buf
 vec
 vec_str
 timer
