@@ -282,6 +282,9 @@ gp_mkpath
 gp_norm_int
 gp_nr_threads
 gp_nr_threads_set
+gp_parser_err_handler
+gp_parser_lookup
+gp_parser_snippet
 gp_pixel_addr_offset
 gp_pixel_chan_mask
 gp_pixel_chans_add

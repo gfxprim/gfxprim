@@ -15,6 +15,7 @@
 #include <core/gp_debug.h>
 
 #include <utils/gp_utf.h>
+#include <utils/gp_parser_common.h>
 #include <utils/gp_json_reader.h>
 
 static inline int buf_empty(gp_json_reader *buf)
@@ -596,59 +597,6 @@ static int check_end(gp_json_reader *buf, struct gp_json_val *res, char b)
 	return 0;
 }
 
-/*
- * This is supposed to return a pointer to a string stored as a first member of
- * a structure given an array.
- *
- * e.g.
- *
- *	struct foo {
- *		const char *key;
- *		...
- *	};
- *
- *	const struct foo bar[10] = {...};
- *
- *      // Returns a pointer to the key string in a second structure in bar[].
- *	const char *key = list_elem(bar, sizeof(struct foo), 1);
- */
-static inline const char *list_elem(const void *arr, size_t memb_size, size_t idx)
-{
-	return *(const char**)(arr + idx * memb_size);
-}
-
-size_t gp_json_lookup(const void *arr, size_t memb_size, size_t arr_len,
-                      const char *key)
-{
-	size_t l = 0;
-	size_t r = arr_len-1;
-	size_t mid = -1;
-
-	if (!arr_len)
-		return (size_t)-1;
-
-	while (r - l > 1) {
-		mid = (l+r)/2;
-
-		int ret = strcmp(list_elem(arr, memb_size, mid), key);
-		if (!ret)
-			return mid;
-
-		if (ret < 0)
-			l = mid;
-		else
-			r = mid;
-	}
-
-	if (r != mid && !strcmp(list_elem(arr, memb_size, r), key))
-		return r;
-
-	if (l != mid && !strcmp(list_elem(arr, memb_size, l), key))
-		return l;
-
-	return -1;
-}
-
 static int skip_obj_val(gp_json_reader *buf)
 {
 	struct gp_json_val dummy = {};
@@ -864,84 +812,10 @@ static void vprintf_line(gp_json_reader *buf, const char *fmt, va_list va)
 	buf->err_print(buf->err_print_priv, line);
 }
 
-static void printf_line(gp_json_reader *buf, const char *fmt, ...)
-{
-	va_list va;
-
-	va_start(va, fmt);
-	vprintf_line(buf, fmt, va);
-	va_end(va);
-}
-
-static void printf_json_line(gp_json_reader *buf, size_t line_nr, const char *buf_pos)
-{
-	char line[GP_JSON_ERR_MAX+1];
-	size_t plen, i;
-
-	plen = sprintf(line, "%03zu: ", line_nr);
-
-	for (i = 0; i < GP_JSON_ERR_MAX-plen && buf_pos[i] && buf_pos[i] != '\n'; i++)
-		line[i+plen] = buf_pos[i];
-
-	line[i+plen] = 0;
-
-	buf->err_print(buf->err_print_priv, line);
-}
-
-static void print_arrow(gp_json_reader *buf, const char *buf_pos, size_t count)
-{
-	char line[count + 7];
-	size_t i;
-
-	/* The '000: ' prefix */
-	for (i = 0; i <= 5; i++)
-		line[i] = ' ';
-
-	for (i = 0; i < count; i++)
-		line[i+5] = buf_pos[i] == '\t' ? '\t' : ' ';
-
-	line[count+5] = '^';
-	line[count+6] = 0;
-
-	buf->err_print(buf->err_print_priv, line);
-}
-
-#define ERR_LINES 10
-
-#define MIN(A, B) ((A < B) ? (A) : (B))
-
 static void print_snippet(gp_json_reader *buf, const char *type)
 {
-	ssize_t i;
-	const char *lines[ERR_LINES] = {};
-	size_t cur_line = 0;
-	size_t cur_off = 0;
-	size_t last_off = buf->off;
-
-	for (;;) {
-		lines[(cur_line++) % ERR_LINES] = buf->json + cur_off;
-
-		while (cur_off < buf->len && buf->json[cur_off] != '\n')
-			cur_off++;
-
-		if (cur_off >= buf->off)
-			break;
-
-		cur_off++;
-		last_off = buf->off - cur_off;
-	}
-
-	printf_line(buf, "%s at line %03zu", type, cur_line);
-	buf->err_print(buf->err_print_priv, "");
-
-	size_t idx = 0;
-
-	for (i = MIN(ERR_LINES, cur_line); i > 0; i--) {
-		idx = (cur_line - i) % ERR_LINES;
-		printf_json_line(buf, cur_line - i + 1, lines[idx]);
-	}
-
-	print_arrow(buf, lines[idx], last_off);
+	gp_parser_snippet(buf->err_print, buf->err_print_priv,
+	                  buf->json, buf->len, buf->off, type);
 }
 
 void gp_json_err_print(gp_json_reader *buf)

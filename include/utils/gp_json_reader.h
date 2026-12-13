@@ -19,6 +19,7 @@
 
 #include <stdio.h>
 #include <core/gp_compiler.h>
+#include <utils/gp_parser_common.h>
 #include <utils/gp_json_common.h>
 
 /**
@@ -268,8 +269,11 @@ int gp_json_obj_next(gp_json_reader *self, struct gp_json_val *res);
  *
  * @return An array index or (size_t)-1 if key wasn't found.
  */
-size_t gp_json_lookup(const void *arr, size_t memb_size, size_t arr_len,
-                      const char *key);
+static inline size_t gp_json_lookup(const void *arr, size_t memb_size,
+                                    size_t arr_len, const char *key)
+{
+	return gp_parser_lookup(arr, memb_size, arr_len, key);
+}
 
 /** @brief A JSON object attribute description i.e. key and type */
 typedef struct gp_json_obj_attr {
