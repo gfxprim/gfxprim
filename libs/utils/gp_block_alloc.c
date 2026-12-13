@@ -6,11 +6,8 @@
 
  */
 
-#include "../../config.h"
-
-#ifdef HAVE_MMAP
-# include <sys/mman.h>
-#endif
+#include <stdlib.h>
+#include <unistd.h>
 #include <core/gp_common.h>
 #include <core/gp_debug.h>
 #include <utils/gp_block_alloc.h>
@@ -24,23 +21,12 @@ static size_t align(size_t size)
 
 static void *alloc_block(size_t size)
 {
-#ifdef HAVE_MMAP
-	void *ret = mmap(NULL, size, PROT_READ|PROT_WRITE,
-	                 MAP_ANONYMOUS|MAP_PRIVATE, -1, 0);
-
-	return ret == MAP_FAILED ? NULL : ret;
-#else
 	return malloc(size);
-#endif
 }
 
 static void free_block(gp_balloc_pool *block)
 {
-#ifdef HAVE_MMAP
-	munmap(block, block->size);
-#else
 	free(block);
-#endif
 }
 
 #define BLOCK_SIZE_CAP_PAGES 256
