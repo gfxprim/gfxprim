@@ -25,3 +25,4 @@ strconv
 poll
 buf
 parser_common
+xml_reader

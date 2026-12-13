@@ -23,6 +23,7 @@
 #include <utils/gp_bbox.h>
 #include <utils/gp_list.h>
 #include <utils/gp_json.h>
+#include <utils/gp_xml_reader.h>
 #include <utils/gp_utf.h>
 #include <utils/gp_utf_pos.h>
 #include <utils/gp_avl_tree.h>

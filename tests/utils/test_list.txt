@@ -26,3 +26,4 @@ seek
 strconv
 poll
 parser_common
+xml_reader
