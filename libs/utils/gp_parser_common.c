@@ -5,46 +5,42 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <core/gp_common.h>
 #include <utils/gp_parser_common.h>
 
-/*
- * Returns a pointer to a key in a array member.
- */
-static inline const char *list_elem(const void *arr, size_t memb_size, size_t idx)
+static inline const unsigned char *list_elem(const void *arr, size_t memb_size, size_t idx)
 {
-	return *(const char**)(arr + idx * memb_size);
+	return *(const unsigned char**)(arr + idx * memb_size);
 }
 
 size_t gp_parser_lookup(const void *arr, size_t memb_size, size_t arr_len,
                         const char *key)
 {
-	size_t l = 0;
-	size_t r = arr_len-1;
-	size_t mid = -1;
+	const unsigned char *k = (const unsigned char *)key;
+	size_t l = 0, r = arr_len;
+	size_t l_lcp = 0, r_lcp = 0;
 
-	if (!arr_len)
-		return (size_t)-1;
+	while (l < r) {
+		size_t mid = l + (r - l) / 2;
+		const unsigned char *s = list_elem(arr, memb_size, mid);
+		size_t i = GP_MIN(l_lcp, r_lcp);
 
-	while (r - l > 1) {
-		mid = (l+r)/2;
+		while (k[i] && k[i] == s[i])
+			i++;
 
-		int ret = strcmp(list_elem(arr, memb_size, mid), key);
-		if (!ret)
+		if (k[i] == s[i])
 			return mid;
 
-		if (ret < 0)
-			l = mid;
-		else
+		if (s[i] < k[i]) {
+			l = mid + 1;
+			l_lcp = i;
+		} else {
 			r = mid;
+			r_lcp = i;
+		}
 	}
 
-	if (r != mid && !strcmp(list_elem(arr, memb_size, r), key))
-		return r;
-
-	if (l != mid && !strcmp(list_elem(arr, memb_size, l), key))
-		return l;
-
-	return -1;
+	return (size_t)-1;
 }
 
 void gp_parser_err_handler(void *print_priv, const char *line)
