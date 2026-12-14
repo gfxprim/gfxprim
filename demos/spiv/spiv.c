@@ -40,6 +40,14 @@ struct loader_params {
 	/* current resize ratio */
 	float zoom_rat;
 
+	/* image size before resize */
+	gp_size orig_img_w;
+	gp_size orig_img_h;
+
+	/* resized image size */
+	gp_size img_w;
+	gp_size img_h;
+
 	/* offset in pixels */
 	unsigned int zoom_x_offset;
 	unsigned int zoom_y_offset;
@@ -124,9 +132,6 @@ static void set_caption(const char *path, float rat)
 	gp_backend_set_caption(backend, buf);
 }
 
-/*
- * Loads image
- */
 static gp_pixmap *load_image(int elevate)
 {
 	gp_pixmap *img;
@@ -134,7 +139,6 @@ static gp_pixmap *load_image(int elevate)
 	                                .priv = "Loading image"};
 
 	img = image_loader_get_image(&callback, elevate);
-
 	if (img)
 		return img;
 
@@ -155,19 +159,48 @@ static gp_pixmap *load_image(int elevate)
 }
 
 /*
+ * True if a single bit is all the display has to say how dark a pixel is.
+ */
+static int one_bit_of_gray(const gp_pixmap *pixmap)
+{
+	const gp_pixel_type_desc *desc = gp_pixel_desc(pixmap->pixel_type);
+
+	return gp_pixel_desc_channel_size(desc, 'V') == 1;
+}
+
+/*
  * Fill pixmap with chessboard-like pattern.
  */
 static void pattern_fill(gp_pixmap *pixmap, unsigned int x0, unsigned int y0,
                          unsigned int w, unsigned int h)
 {
 	unsigned int x, y, i, j = 0;
-	gp_pixel col[2];
-
-	col[0] = gp_rgb_to_pixmap_pixel(0x64, 0x64, 0x64, pixmap);
-	col[1] = gp_rgb_to_pixmap_pixel(0x80, 0x80, 0x80, pixmap);
-
 	unsigned int wm = w/20 < 5 ? 5 : w/20;
 	unsigned int hm = h/20 < 5 ? 5 : h/20;
+	gp_pixel col[2];
+
+	if (one_bit_of_gray(pixmap)) {
+		gp_pixel black = gp_rgb_to_pixmap_pixel(0x00, 0x00, 0x00, pixmap);
+		gp_pixel white = gp_rgb_to_pixmap_pixel(0xff, 0xff, 0xff, pixmap);
+
+		col[0] = gp_pixel_pattern(black, white,
+		                          GP_PIXEL_PATTERN_DOTS_12_5);
+		col[1] = white;
+
+		/*
+		 * A square has to hold whole tiles, at least two of them, or
+		 * the dots drift against its edges and the squares stop
+		 * reading as squares.
+		 */
+		wm = (wm + GP_PIXEL_PATTERN_W - 1) / GP_PIXEL_PATTERN_W;
+		hm = (hm + GP_PIXEL_PATTERN_H - 1) / GP_PIXEL_PATTERN_H;
+
+		wm = GP_MAX(2u, wm) * GP_PIXEL_PATTERN_W;
+		hm = GP_MAX(2u, hm) * GP_PIXEL_PATTERN_H;
+	} else {
+		col[0] = gp_rgb_to_pixmap_pixel(0x64, 0x64, 0x64, pixmap);
+		col[1] = gp_rgb_to_pixmap_pixel(0x80, 0x80, 0x80, pixmap);
+	}
 
 	for (y = 0; y < h; y += hm) {
 		i = j;
@@ -232,8 +265,7 @@ static unsigned int print_meta_data(gp_data_node *node, gp_pixmap *pixmap,
 	return y;
 }
 
-static void show_info(struct loader_params *params, gp_pixmap *img,
-                      gp_pixmap *orig_img)
+static void show_info(struct loader_params *params, gp_pixmap *img)
 {
 	gp_pixmap *pixmap = backend->pixmap;
 	const char *img_path = image_loader_img_path();
@@ -246,8 +278,10 @@ static void show_info(struct loader_params *params, gp_pixmap *img,
 	gp_size th = gp_text_height(config.style), y = 10;
 
 	info_printf(pixmap, 10, y, "%ux%u (%ux%u) 1:%3.3f %3.1f%% %s",
-	         img->w, img->h, orig_img->w, orig_img->h, params->zoom_rat,
-		 params->zoom_rat * 100, gp_pixel_type_name(img->pixel_type));
+	            params->img_w, params->img_h,
+	            params->orig_img_w, params->orig_img_h,
+	            params->zoom_rat, params->zoom_rat * 100,
+	            gp_pixel_type_name(img->pixel_type));
 	y += th + 2;
 
 	info_printf(pixmap, 10, y, "%s", img_name(img_path));
@@ -257,7 +291,7 @@ static void show_info(struct loader_params *params, gp_pixmap *img,
 	if (params->zoom_rat != 1.00) {
 		info_printf(pixmap, 10, y, "%s%s",
 		            params->use_low_pass && params->zoom_rat < 1 ? "Gaussian LP + " : "",
-	                    gp_interpolation_type_name(params->resampling_method));
+		            gp_interpolation_type_name(params->resampling_method));
 		y += th + 2;
 	}
 
@@ -294,8 +328,7 @@ static void show_info(struct loader_params *params, gp_pixmap *img,
 	print_meta_data(node, pixmap, th + 2, y + th, 0);
 }
 
-static void update_display(struct loader_params *params, gp_pixmap *img,
-                           gp_pixmap *orig_img)
+static void update_display(struct loader_params *params, gp_pixmap *img)
 {
 	gp_pixmap *pixmap = backend->pixmap;
 	gp_pixmap *dither = NULL;
@@ -390,7 +423,7 @@ static void update_display(struct loader_params *params, gp_pixmap *img,
 	if (rh > 0)
 		gp_fill_rect_xywh(pixmap, 0, img->h + cy, w, h, black_pixel);
 
-	show_info(params, img, orig_img);
+	show_info(params, img);
 
 	gp_pixmap_free(dither);
 	gp_pixmap_free(rotated);
@@ -425,7 +458,7 @@ gp_pixmap *load_resized_image(struct loader_params *params, gp_size w, gp_size h
 		/* Do simple interpolation and blit the result */
 		gp_pixmap *nn = gp_filter_resize_nn_alloc(img, w, h, NULL);
 		if (nn != NULL) {
-			update_display(params, nn, img);
+			update_display(params, nn);
 			gp_pixmap_free(nn);
 		}
 	}
@@ -532,13 +565,16 @@ static void fit_autorotate(uint32_t img_w, uint32_t img_h,
 		config.combined_orientation -= ROTATE_360;
 }
 
-static float calc_img_size(struct loader_params *params,
-                           uint32_t img_w, uint32_t img_h,
-                           uint32_t win_w, uint32_t win_h)
+static void calc_img_size(struct loader_params *params,
+                          uint32_t img_w, uint32_t img_h,
+                          uint32_t win_w, uint32_t win_h)
 {
 	float w_rat, h_rat, rat;
 	unsigned int max_win_w = config.max_win_w;
 	unsigned int max_win_h = config.max_win_h;
+
+	params->orig_img_w = img_w;
+	params->orig_img_h = img_h;
 
 	exif_autorotate();
 
@@ -568,7 +604,8 @@ static float calc_img_size(struct loader_params *params,
 				gp_backend_resize(backend, win_w, win_h);
 			}
 		}
-		return params->zoom_rat;
+
+		goto ret;
 	}
 
 
@@ -609,18 +646,91 @@ static float calc_img_size(struct loader_params *params,
 	}
 
 	if (img_w <= win_w && img_h <= win_h) {
-		if (!(config.zoom_strategy & ZOOM_IMAGE_UPSCALE))
-			return 1.00;
+		if (!(config.zoom_strategy & ZOOM_IMAGE_UPSCALE)) {
+			params->zoom_rat = 1.00;
+			goto ret;
+		}
 	} else {
-		if (!(config.zoom_strategy & ZOOM_IMAGE_DOWNSCALE))
-			return 1.00;
-
+		if (!(config.zoom_strategy & ZOOM_IMAGE_DOWNSCALE)) {
+			params->zoom_rat = 1.00;
+			goto ret;
+		}
 	}
 
 	w_rat = 1.00 * win_w / img_w;
 	h_rat = 1.00 * win_h / img_h;
 
-	return GP_MIN(w_rat, h_rat);
+	params->zoom_rat = GP_MIN(w_rat, h_rat);
+ret:
+	params->img_w = params->zoom_rat * params->orig_img_w + 0.5;
+	params->img_h = params->zoom_rat * params->orig_img_h + 0.5;
+}
+
+enum vector_fmt {
+	VECTOR_NONE,
+	VECTOR_SVG,
+	VECTOR_TVG,
+};
+
+static enum vector_fmt vector_format(const char *path)
+{
+	const char *ext = strrchr(path, '.');
+
+	if (!ext)
+		return VECTOR_NONE;
+
+	ext++;
+
+	if (!strcasecmp(ext, "svg") || !strcasecmp(ext, "svgz"))
+		return VECTOR_SVG;
+
+	if (!strcasecmp(ext, "tvg"))
+		return VECTOR_TVG;
+
+	return VECTOR_NONE;
+}
+
+static gp_pixmap *render_vector_image(struct loader_params *params)
+{
+	const char *img_path = image_loader_img_path();
+	enum vector_fmt fmt = vector_format(img_path);
+	gp_pixel_type ptype = backend->pixmap->pixel_type;
+	gp_pixmap *img = NULL;
+	gp_size w, h;
+	struct cpu_timer timer;
+
+	if (fmt == VECTOR_NONE)
+		return NULL;
+
+	cpu_timer_start(&timer, "Rendering");
+
+	if (fmt == VECTOR_SVG) {
+		gp_svg *svg = gp_svg_load(img_path);
+
+		if (svg) {
+			gp_svg_size(svg, &w, &h);
+
+			calc_img_size(params, w, h, gp_backend_w(backend), gp_backend_h(backend));
+
+			img = gp_svg_render_ex(svg, params->img_w, params->img_h, ptype);
+			gp_svg_free(svg);
+		}
+	} else {
+		gp_tvg *tvg = gp_tvg_load(img_path);
+
+		if (tvg) {
+			gp_tvg_size(tvg, &w, &h);
+
+			calc_img_size(params, w, h, gp_backend_w(backend), gp_backend_h(backend));
+
+			img = gp_tvg_render_ex(tvg, params->img_w, params->img_h, ptype);
+			gp_tvg_free(tvg);
+		}
+	}
+
+	cpu_timer_stop(&timer);
+
+	return img;
 }
 
 static void *image_loader(void *ptr)
@@ -634,40 +744,43 @@ static void *image_loader(void *ptr)
 	show_progress = config.show_progress || params->show_progress_once;
 	params->show_progress_once = 0;
 
-	if ((orig_img = load_image(0)) == NULL) {
-		loader_running = 0;
-		return NULL;
-	}
-
 	if (!pixmap) {
 		loader_running = 0;
 		return NULL;
 	}
 
-	/* Figure zoom */
-	gp_size w, h;
+	img = render_vector_image(params);
+	if (img)
+		goto update;
 
-	params->zoom_rat = calc_img_size(params, orig_img->w, orig_img->h,
-	                                 gp_backend_w(backend), gp_backend_h(backend));
+	if ((orig_img = load_image(0)) == NULL) {
+		loader_running = 0;
+		return NULL;
+	}
 
-	w = orig_img->w * params->zoom_rat + 0.5;
-	h = orig_img->h * params->zoom_rat + 0.5;
+	calc_img_size(params, orig_img->w, orig_img->h,
+	              gp_backend_w(backend), gp_backend_h(backend));
 
-	/* Special case => no need to resize */
-	if (w == orig_img->w && h == orig_img->h) {
+	/*
+	 * Special case => no need to resize.
+	 *
+	 * A vector image goes the long way even at 1:1: the copy loaded for
+	 * its size is a plain RGBA render, while the one below is drawn for
+	 * the display we actually have.
+	 */
+	if (params->img_w == orig_img->w && params->img_h == orig_img->h) {
 		img = orig_img;
 		goto update;
 	}
 
-	img = load_resized_image(params, w, h);
-
+	img = load_resized_image(params, params->img_w, params->img_h);
 	if (img == NULL) {
 		loader_running = 0;
 		return NULL;
 	}
 
 update:
-	update_display(params, img, orig_img);
+	update_display(params, img);
 	cpu_timer_stop(&sum_timer);
 
 	loader_running = 0;
