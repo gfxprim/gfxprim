@@ -32,5 +32,6 @@
 #include <loaders/gp_io_parser.h>
 #include <loaders/gp_io_zlib.h>
 #include <loaders/gp_svg.h>
+#include <loaders/gp_tvg.h>
 
 #endif /* LOADERS_GP_LOADERS_H */

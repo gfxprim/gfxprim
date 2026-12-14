@@ -11,6 +11,7 @@ pnm
 pcx
 heic
 svg
+tvg
 zip
 zlib
 io

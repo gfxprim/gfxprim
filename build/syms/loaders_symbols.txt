@@ -121,6 +121,13 @@ gp_svg_render_ex
 gp_svg_size
 gp_svg_size_stated
 gp_tiff
+gp_tvg_free
+gp_tvg_read
+gp_tvg_load
+gp_tvg_render
+gp_tvg_render_ex
+gp_tvg_size
+gp_tvg_match
 gp_webp
 gp_write_bmp
 gp_write_jpg
