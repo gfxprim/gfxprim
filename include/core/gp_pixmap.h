@@ -140,11 +140,14 @@ struct gp_pixmap {
  * This macro does not take into account the rotation flags. Pixel has to be
  * rotated with GP_TRANSFORM_POINT() first.
  *
+ * The coordinates are gp_coord. Negative coordinates convert to unsigned
+ * values larger than any pixmap size, which checks both ends of the range
+ * with a single comparison.
+ *
  * @ingroup pixmap
  */
 #define GP_PIXEL_IS_CLIPPED(pixmap, x, y) \
-	((x) < 0 || x >= (typeof(x)) pixmap->w \
-	|| (y) < 0 || y >= (typeof(y)) pixmap->h) \
+	((gp_size)(x) >= (pixmap)->w || (gp_size)(y) >= (pixmap)->h)
 
 /**
  * @brief Allocates a pixmap.
