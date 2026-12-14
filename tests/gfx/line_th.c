@@ -8,6 +8,8 @@
 #include <sys/stat.h>
 
 #include <core/gp_pixmap.h>
+#include <core/gp_fill.h>
+#include <core/gp_get_put_pixel.h>
 #include <gfx/gp_line.h>
 
 #include "tst_test.h"
@@ -296,6 +298,68 @@ static struct testcase testcase_line_26_6st_1_r1 = {
 	}
 };
 
+/*
+ * Short lines clipped to the pixmap edges, the line is drawn from both ends
+ * and the start of a perpendicular could end up outside of the pixmap.
+ *
+ * The lines are drawn into a subpixmap with a border around it in all
+ * directions, the border must stay untouched.
+ */
+#define BORDER 9
+
+static int test_line_edges(void)
+{
+	static const gp_pixel_type types[] = {
+		GP_PIXEL_G1, GP_PIXEL_G8, GP_PIXEL_RGB888
+	};
+	const gp_size w = 20, h = 20;
+	unsigned int i;
+	int err = 0;
+	gp_coord x, y;
+	gp_size r;
+
+	for (i = 0; i < GP_ARRAY_SIZE(types); i++) {
+		gp_pixmap *p = gp_pixmap_alloc(w + 2 * BORDER, h + 2 * BORDER, types[i]);
+		gp_pixmap c;
+
+		if (!p) {
+			tst_err("Failed to allocate pixmap");
+			return TST_UNTESTED;
+		}
+
+		gp_fill(p, 0);
+		gp_sub_pixmap(p, &c, BORDER, BORDER, w, h);
+
+		for (r = 1; r <= 5; r++) {
+			for (y = -4; y < (gp_coord)h + 4; y++) {
+				/* left, right, top and bottom edge */
+				gp_line_th(&c, 1, y, -8, y - 3, r, 1);
+				gp_line_th(&c, w - 2, y, w + 7, y + 3, r, 1);
+				gp_line_th(&c, y, 1, y - 3, -8, r, 1);
+				gp_line_th(&c, y, h - 2, y + 3, h + 7, r, 1);
+			}
+		}
+
+		for (y = 0; y < (gp_coord)p->h; y++) {
+			for (x = 0; x < (gp_coord)p->w; x++) {
+				if (x >= BORDER && x < BORDER + (gp_coord)w &&
+				    y >= BORDER && y < BORDER + (gp_coord)h)
+					continue;
+
+				if (gp_getpixel_raw(p, x, y)) {
+					tst_msg("%s: pixel drawn outside at %i,%i",
+					        gp_pixel_type_name(types[i]),
+					        x - BORDER, y - BORDER);
+					err = 1;
+				}
+			}
+		}
+
+		gp_pixmap_free(p);
+	}
+
+	return err ? TST_FAILED : TST_PASSED;
+}
 
 const struct tst_suite tst_suite = {
 	.suite_name = "Thick Line Testsuite",
@@ -347,6 +411,9 @@ const struct tst_suite tst_suite = {
 		{.name = "Line 26.6 st r=1",
 		 .tst_fn = test_line,
 		 .data = &testcase_line_26_6st_1_r1},
+
+		{.name = "Short lines at the edges",
+		 .tst_fn = test_line_edges},
 
 		{.name = NULL}
 	}

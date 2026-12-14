@@ -44,6 +44,9 @@ static void perp_dy_{{ ps.suffix }}(gp_pixmap *pixmap, int x0, int y0,
 	err = errinit;
 
 	while (l <= width) {
+		if (GP_PIXEL_IS_CLIPPED(pixmap, x, y))
+			break;
+
 		gp_putpixel_raw_{{ ps.suffix }}(pixmap, x, y, pixval);
 		if (err > threshold) {
 			y-=ystep;
@@ -53,9 +56,6 @@ static void perp_dy_{{ ps.suffix }}(gp_pixmap *pixmap, int x0, int y0,
 		err += 2*dx;
 		x+=xstep;
 		l += 2*dy;
-
-		if (GP_PIXEL_IS_CLIPPED(pixmap, x, y))
-			break;
 	}
 
 	x = x0;
@@ -64,6 +64,9 @@ static void perp_dy_{{ ps.suffix }}(gp_pixmap *pixmap, int x0, int y0,
 	l = dx + dy + winit;
 
 	while (l <= width) {
+		if (GP_PIXEL_IS_CLIPPED(pixmap, x, y))
+			break;
+
 		gp_putpixel_raw_{{ ps.suffix }}(pixmap, x, y, pixval);
 		if (err > threshold) {
 			y+=ystep;
@@ -73,9 +76,6 @@ static void perp_dy_{{ ps.suffix }}(gp_pixmap *pixmap, int x0, int y0,
 		err += 2*dx;
 		x-=xstep;
 		l += 2*dy;
-
-		if (GP_PIXEL_IS_CLIPPED(pixmap, x, y))
-			break;
 	}
 }
 
@@ -132,6 +132,9 @@ static void perp_dx_{{ ps.suffix }}(gp_pixmap *pixmap, int x0, int y0,
 	err = errinit;
 
 	while (l <= width) {
+		if (GP_PIXEL_IS_CLIPPED(pixmap, x, y))
+			break;
+
 		gp_putpixel_raw_{{ ps.suffix }}(pixmap, x, y, pixval);
 		if (err > threshold) {
 			x-=xstep;
@@ -141,9 +144,6 @@ static void perp_dx_{{ ps.suffix }}(gp_pixmap *pixmap, int x0, int y0,
 		err += 2*dy;
 		y+=ystep;
 		l += 2*dx;
-
-		if (GP_PIXEL_IS_CLIPPED(pixmap, x, y))
-			break;
 	}
 
 	x = x0;
@@ -152,6 +152,9 @@ static void perp_dx_{{ ps.suffix }}(gp_pixmap *pixmap, int x0, int y0,
 	l = dx + dy + winit;
 
 	while (l <= width) {
+		if (GP_PIXEL_IS_CLIPPED(pixmap, x, y))
+			break;
+
 		gp_putpixel_raw_{{ ps.suffix }}(pixmap, x, y, pixval);
 		if (err > threshold) {
 			x+=xstep;
@@ -161,9 +164,6 @@ static void perp_dx_{{ ps.suffix }}(gp_pixmap *pixmap, int x0, int y0,
 		err += 2*dy;
 		y-=ystep;
 		l += 2*dx;
-
-		if (GP_PIXEL_IS_CLIPPED(pixmap, x, y))
-			break;
 	}
 }
 
