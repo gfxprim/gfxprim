@@ -50,9 +50,10 @@ static gp_glyph *get_fallback(const gp_font_face *font, uint32_t ch)
 		uint32_t fb = gp_utf_fallback(ch);
 		gp_glyph *glyph;
 
-		if (fb != ch)
-			glyph = glyph_get(font, fb);
+		if (fb == ch)
+			return NULL;
 
+		glyph = glyph_get(font, fb);
 		if (glyph)
 			return glyph;
 
