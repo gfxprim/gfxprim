@@ -409,10 +409,10 @@ uint32_t gp_utf_fallback(uint32_t ch)
 		return '*';
 
 	/* General punctuation */
-	case 0x2000-0x200a: /* Various spaces */
+	case 0x2000 ... 0x200a: /* Various spaces */
 		return ' ';
 
-	case 0x2010-0x2015: /* Various dashes */
+	case 0x2010 ... 0x2015: /* Various dashes */
 		return '-';
 
 	case 0x2018: /* Left single quotation mark. */

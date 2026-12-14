@@ -113,7 +113,29 @@ static int test_utf_fallback(void)
 		return TST_FAILED;
 	}
 
-	return TST_PASSED;
+	static const struct {
+		uint32_t ch;
+		uint32_t fb;
+	} fbs[] = {
+		/* Ranges */
+		{0x2000, ' '}, {0x2005, ' '}, {0x200a, ' '},
+		{0x2010, '-'}, {0x2013, '-'}, {0x2015, '-'},
+		/* Just outside of the ranges */
+		{0x200b, 0x200b}, {0x200f, 0x200f}, {0x2016, 0x2016},
+	};
+	unsigned int i;
+	int ret = TST_PASSED;
+
+	for (i = 0; i < GP_ARRAY_SIZE(fbs); i++) {
+		ch = gp_utf_fallback(fbs[i].ch);
+		if (ch != fbs[i].fb) {
+			tst_msg("Fallback for 0x%04x is 0x%04x expected 0x%04x",
+			        fbs[i].ch, ch, fbs[i].fb);
+			ret = TST_FAILED;
+		}
+	}
+
+	return ret;
 }
 
 static int test_utf8_strlen_01(void)
