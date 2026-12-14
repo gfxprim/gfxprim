@@ -252,7 +252,12 @@ gp_gamma *gp_correction_acquire(gp_pixel_type pixel_type,
 		res->enc[i] = get_table(desc->corr_type, inv_gamma, chan_lin_size, chan_size);
 
 		if (!res->lin[i] || !res->enc[i]) {
-			gp_gamma_decref(res);
+			GP_WARN("Malloc failed :(");
+			for (i = 0; i < GP_PIXEL_CHANS_MAX; i++) {
+				put_table(res->lin[i]);
+				put_table(res->enc[i]);
+			}
+			free(res);
 			return NULL;
 		}
 	}
