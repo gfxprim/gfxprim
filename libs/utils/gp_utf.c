@@ -405,6 +405,8 @@ uint32_t gp_utf_fallback(uint32_t ch)
 		return '>';
 	case 0xae: /* registered */
 		return 'R';
+	case 0xb5: /* micro sign */
+		return 0x3bc; /* Greek small letter mu */
 	case 0xb7: /* middle dot */
 		return '*';
 
@@ -417,17 +419,40 @@ uint32_t gp_utf_fallback(uint32_t ch)
 
 	case 0x2018: /* Left single quotation mark. */
 	case 0x2019: /* Right single quotation mark. */
-	case 0x201a: /* Single low quotation mark. */
 	case 0x201b: /* Single high reversed quotation mark. */
+	case 0x2032: /* Prime. */
 		return '\'';
+	case 0x201a: /* Single low quotation mark. */
+		return ',';
 
 	case 0x201c: /* Left double quotation mark. */
 	case 0x201d: /* Right double quotation mark. */
 	case 0x201e: /* Double low quotation mark. */
 	case 0x201f: /* Double high reversed quotation mark. */
+	case 0x2033: /* Double prime. */
 		return '"';
 	case 0x2022: /* Bullet point. */
 		return '*';
+	case 0x2044: /* Fraction slash. */
+		return '/';
+
+	/* Letterlike symbols */
+	case 0x2126: /* Ohm sign */
+		return 0x3a9; /* Greek capital letter omega */
+
+	/* Mathematical operators */
+	case 0x2206: /* Increment */
+		return 0x394; /* Greek capital letter delta */
+	case 0x2212: /* Minus sign */
+		return '-';
+	case 0x2215: /* Division slash */
+		return '/';
+	case 0x2219: /* Bullet operator */
+	case 0x22c5: /* Dot operator */
+		return 0xb7; /* Middle dot */
+	case 0x223c: /* Tilde operator */
+	case 0x2248: /* Almost equal to */
+		return '~';
 
 	/* Block elements */
 	/* TODO: maybe render these? */
