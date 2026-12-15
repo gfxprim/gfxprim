@@ -30,10 +30,22 @@
 	GP_SET_BITS({{ K.off }}+o2, {{ K.size }}, p2, GP_SCALE_VAL_{{ max_size }}_{{ K.size }}({{ max_val }} - gp_k)); \
 @ end
 @
+@ # Rounds to the nearest value of
+@ # out_max * (K_max - K) * (C_max - C) / (K_max * C_max)
+@ #
+@ # When the three channel sizes are equal the value is
+@ # (K_max - K) * (C_max - C) / max, divided by GP_DIV_ROUND_MAX().
 @ def cmyk_chan_to_rgb_chan(pt_cmyk, c_cmyk, c_rgb):
 @     K = pt_cmyk.chans['K']
+@     if K.size == c_cmyk.size == c_rgb.size:
+@         n = K.size
+(GP_DIV_ROUND_MAX((({{ K.C_max }} - GP_GET_BITS({{ K.off }}+o1, {{ K.size }}, p1)) * \
+ ({{ c_cmyk.C_max }} - GP_GET_BITS({{ c_cmyk.off }}+o1, {{ c_cmyk.size }}, p1))), {{ n }})) \
+@     else:
+@         div = K.max * c_cmyk.max
 (({{ c_rgb.C_max }} * ({{ K.C_max }} - GP_GET_BITS({{ K.off }}+o1, {{ K.size }}, p1)) * \
- ({{ c_cmyk.C_max }} - GP_GET_BITS({{ c_cmyk.off }}+o1, {{ c_cmyk.size }}, p1)))) / ({{ K.C_max }} * {{ c_cmyk.C_max }}) \
+ ({{ c_cmyk.C_max }} - GP_GET_BITS({{ c_cmyk.off }}+o1, {{ c_cmyk.size }}, p1)) + {{ div // 2 }}) / {{ div }}) \
+@     end
 @
 @ def pixel_type_to_type(pt1, pt2):
 /*
@@ -101,6 +113,7 @@ GP_ABORT("{{'Channel conversion ' + pt1.name + ' to ' + pt2.name + ' not support
 
 @ end
 
+#include <core/gp_clamp.h>
 #include <core/gp_get_set_bits.h>
 #include <core/gp_pixmap.h>
 #include <core/gp_pixel.h>

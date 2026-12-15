@@ -5,6 +5,8 @@
  * Copyright (C) 2009-2014 Cyril Hrubis <metan@ucw.cz>
  */
 #include <stdio.h>
+#include <stdint.h>
+#include <core/gp_clamp.h>
 #include <core/gp_convert.h>
 
 #include "tst_test.h"
@@ -169,6 +171,73 @@ static int convert_and_check_{{ test_name }}_{{ in_name }}_to_{{ out_name }}(voi
 @
 {@ gen_converts() @}
 
+/*
+ * Checks GP_DIV_ROUND_MAX() against the exact value rounded to the nearest
+ * integer for all values up to (2^n - 1)^2.
+ */
+static int div_round_max(void)
+{
+	unsigned int n, val, fail = 0;
+
+	for (n = 1; n <= 12; n++) {
+		unsigned int max = (1u << n) - 1;
+
+		for (val = 0; val <= max * max; val++) {
+			unsigned int exp = (2 * val + max) / (2 * max);
+			unsigned int res = GP_DIV_ROUND_MAX(val, n);
+
+			if (res != exp && fail++ < 10) {
+				tst_msg("n=%u %u / %u = %u, expected %u",
+				        n, val, max, res, exp);
+			}
+		}
+	}
+
+	return fail ? TST_FAILED : TST_PASSED;
+}
+
+@ def gen_cmyk_round(pt):
+@     K = pt.chans['K']
+@     C = pt.chans['C']
+@     M = pt.chans['M']
+@     Y = pt.chans['Y']
+/*
+ * Checks all combinations of a color channel and K, the result is expected to
+ * be 255 * (K_max - K) * (C_max - C) / (K_max * C_max) rounded to the nearest
+ * integer.
+ */
+static int cmyk_round_{{ pt.name }}_to_RGB888(void)
+{
+	unsigned int c, k, fail = 0;
+
+	for (k = 0; k <= {{ K.C_max }}; k++) {
+		for (c = 0; c <= {{ C.C_max }}; c++) {
+			gp_pixel in = (k << {{ K.off }}) | (c << {{ C.off }}) |
+			              (c << {{ M.off }}) | (c << {{ Y.off }});
+			uint64_t num = 2ull * 255 * ({{ K.C_max }} - k) * ({{ C.C_max }} - c);
+			uint64_t div = 2ull * {{ K.C_max }} * {{ C.C_max }};
+			gp_pixel v = (num + div / 2) / div;
+			gp_pixel out = 0, out_exp = (v << 16) | (v << 8) | v;
+
+			GP_PIXEL_{{ pt.name }}_TO_RGB888(in, out);
+
+			if (out != out_exp && fail++ < 10) {
+				tst_msg("{{ pt.name }} %08x -> RGB888 %08x, expected %08x",
+				        in, out, out_exp);
+			}
+		}
+	}
+
+	return fail ? TST_FAILED : TST_PASSED;
+}
+
+@ end
+@ for pt in pixeltypes:
+@     if pt.is_cmyk():
+{@ gen_cmyk_round(pt) @}
+@     end
+@ end
+
 @ def gen_suite_entry(name, p_from, p_to):
 		{.name = "Convert {{ name }} {{ p_from }} -> {{ p_to }}",
 		 .tst_fn = convert_and_check_{{ name }}_{{ p_from }}_to_{{ p_to }}},
@@ -197,6 +266,14 @@ const struct tst_suite tst_suite = {
 @             end
 {@ gen_suite_entry('red', 'RGB888', pt1.name) @}
 {@ gen_suite_entry('red', 'RGBA8888', pt1.name) @}
+@ end
+		{.name = "Divide rounding by a channel max",
+		 .tst_fn = div_round_max},
+@ for pt in pixeltypes:
+@     if pt.is_cmyk():
+		{.name = "Convert rounding {{ pt.name }} -> RGB888",
+		 .tst_fn = cmyk_round_{{ pt.name }}_to_RGB888},
+@     end
 @ end
 		{.name = NULL}
 	}

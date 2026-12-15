@@ -83,4 +83,20 @@
 	gp_ret_tmp; \
 })
 
+/**
+ * @brief Divides by a channel max rounding to the nearest value.
+ *
+ * Divides by 2^n - 1, the max of an n bit channel, with shifts. The result is
+ * exact for val up to (2^n - 1)^2, i.e. a product of two channel values.
+ *
+ * @param val A value to be divided, at most (2^n - 1)^2.
+ * @param n A channel size in bits.
+ *
+ * @return A val / (2^n - 1) rounded to the nearest integer.
+ */
+#define GP_DIV_ROUND_MAX(val, n) ({ \
+	typeof(val) gp_val_tmp = (val) + (1 << ((n) - 1)); \
+	(gp_val_tmp + (gp_val_tmp >> (n))) >> (n); \
+})
+
 #endif /* CORE_GP_CLAMP_H */
