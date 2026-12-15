@@ -196,6 +196,21 @@ static int fillb(struct buf *buf, void *ptr, size_t size)
 	return 0;
 }
 
+/*
+ * Returns the data that were read into the buffer but not consumed to the I/O
+ * so that the I/O ends up right after the image.
+ */
+static void buf_exit(struct buf *buf)
+{
+	unsigned int buffered = buf->buf_end - buf->buf_pos;
+	int err = errno;
+
+	if (buffered && gp_io_seek(buf->io, -(off_t)buffered, GP_SEEK_CUR) == (off_t)-1)
+		GP_DEBUG(1, "Failed to seek back by %u", buffered);
+
+	errno = err;
+}
+
 static void skip_invalid(struct buf *buf, int c)
 {
 	if (buf->skipped++ < 10) {
@@ -721,28 +736,39 @@ static gp_pixel_type pnm_header_ptype(struct pnm_header *header)
 	return GP_PIXEL_UNKNOWN;
 }
 
-int gp_read_pbm_ex(gp_io *io, gp_pixmap **img, gp_image_info *image_info,
-                 gp_progress_cb *callback)
+typedef int (*read_data_fn)(struct buf *buf, struct pnm_header *header,
+                            gp_pixmap **img, gp_progress_cb *callback);
+
+static int read_pnm(gp_io *io, gp_pixmap **img, gp_image_info *image_info,
+                    gp_progress_cb *callback, read_data_fn read_data)
 {
 	struct pnm_header header;
 	DECLARE_BUFFER(buf, io);
-	int err;
+	int err, ret = 0;
 
 	gp_image_info_clear(image_info);
 
 	err = load_header(&buf, &header);
 	if (err) {
 		errno = err;
-		return 1;
+		ret = 1;
+		goto exit;
 	}
 
 	gp_image_info_fill(image_info, header.w, header.h, pnm_header_ptype(&header));
 	fill_meta_data(&header, image_info);
 
-	if (!img)
-		return 0;
+	if (img)
+		ret = read_data(&buf, &header, img, callback);
+exit:
+	buf_exit(&buf);
+	return ret;
+}
 
-	return read_bitmap(&buf, &header, img, callback);
+int gp_read_pbm_ex(gp_io *io, gp_pixmap **img, gp_image_info *image_info,
+                 gp_progress_cb *callback)
+{
+	return read_pnm(io, img, image_info, callback, read_bitmap);
 }
 
 static gp_pixel_type pbm_save_pixels[] = {
@@ -872,25 +898,7 @@ err0:
 int gp_read_pgm_ex(gp_io *io, gp_pixmap **img, gp_image_info *image_info,
                  gp_progress_cb *callback)
 {
-	struct pnm_header header;
-	DECLARE_BUFFER(buf, io);
-	int err;
-
-	gp_image_info_clear(image_info);
-
-	err = load_header(&buf, &header);
-	if (err) {
-		errno = err;
-		return 1;
-	}
-
-	gp_image_info_fill(image_info, header.w, header.h, pnm_header_ptype(&header));
-	fill_meta_data(&header, image_info);
-
-	if (!img)
-		return 0;
-
-	return read_graymap(&buf, &header, img, callback);
+	return read_pnm(io, img, image_info, callback, read_graymap);
 }
 
 static int pixel_to_depth(gp_pixel pixel)
@@ -1008,25 +1016,7 @@ err0:
 int gp_read_ppm_ex(gp_io *io, gp_pixmap **img, gp_image_info *image_info,
                  gp_progress_cb *callback)
 {
-	struct pnm_header header;
-	DECLARE_BUFFER(buf, io);
-	int err;
-
-	gp_image_info_clear(image_info);
-
-	err = load_header(&buf, &header);
-	if (err) {
-		errno = err;
-		return 1;
-	}
-
-	gp_image_info_fill(image_info, header.w, header.h, pnm_header_ptype(&header));
-	fill_meta_data(&header, image_info);
-
-	if (!img)
-		return 0;
-
-	return read_pixmap(&buf, &header, img, callback);
+	return read_pnm(io, img, image_info, callback, read_pixmap);
 }
 
 static int write_binary_ppm(FILE *f, gp_pixmap *src)
@@ -1133,37 +1123,22 @@ err:
 	return 1;
 }
 
+static int read_any(struct buf *buf, struct pnm_header *header,
+                    gp_pixmap **img, gp_progress_cb *callback)
+{
+	if (is_bitmap(header->magic))
+		return read_bitmap(buf, header, img, callback);
+
+	if (is_graymap(header->magic))
+		return read_graymap(buf, header, img, callback);
+
+	return read_pixmap(buf, header, img, callback);
+}
+
 int gp_read_pnm_ex(gp_io *io, gp_pixmap **img, gp_image_info *image_info,
                  gp_progress_cb *callback)
 {
-	struct pnm_header header;
-	DECLARE_BUFFER(buf, io);
-	int err, ret = 1;
-
-	gp_image_info_clear(image_info);
-
-	err = load_header(&buf, &header);
-	if (err) {
-		errno = err;
-		return 1;
-	}
-
-	gp_image_info_fill(image_info, header.w, header.h, pnm_header_ptype(&header));
-	fill_meta_data(&header, image_info);
-
-	if (!img)
-		return 0;
-
-	if (is_bitmap(header.magic))
-		ret = read_bitmap(&buf, &header, img, callback);
-
-	if (is_graymap(header.magic))
-		ret = read_graymap(&buf, &header, img, callback);
-
-	if (is_pixmap(header.magic))
-		ret = read_pixmap(&buf, &header, img, callback);
-
-	return ret;
+	return read_pnm(io, img, image_info, callback, read_any);
 }
 
 static gp_pixel_type pnm_save_pixels[] = {
