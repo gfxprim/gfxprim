@@ -284,6 +284,7 @@ static gp_io *zlib_io_init(gp_io *io, size_t comp_size, int window_bits)
 	new->read  = zlib_read;
 	new->write = NULL;
 	new->seek = zlib_seek;
+	new->next_block = NULL;
 
 	GP_DEBUG(1, "Initialized ZlibIO (%p)", new);
 

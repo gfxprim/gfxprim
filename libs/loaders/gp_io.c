@@ -90,6 +90,7 @@ static gp_io *io_fd_init(int fd, enum gp_io_file_mode mode)
 	io->read = mode == GP_IO_WRONLY ? NULL : file_read;
 	io->write = mode == GP_IO_RDONLY ? NULL : file_write;
 	io->close = file_close;
+	io->next_block = NULL;
 
 	return io;
 }
@@ -229,6 +230,17 @@ static off_t mem_seek(gp_io *io, off_t off, enum gp_seek_whence whence)
 	return mem_io->pos;
 }
 
+static ssize_t mem_next_block(gp_io *io, const void **block, size_t size)
+{
+	struct mem_io *mem_io = GP_IO_PRIV(io);
+	size_t ret = GP_MIN(size, mem_io->size - mem_io->pos);
+
+	*block = mem_io->buf + mem_io->pos;
+	mem_io->pos += ret;
+
+	return ret;
+}
+
 static int mem_close(gp_io *io)
 {
 	struct mem_io *mem_io = GP_IO_PRIV(io);
@@ -262,6 +274,7 @@ gp_io *gp_io_mem(void *buf, size_t size, void (*free)(void *))
 	io->seek = mem_seek;
 	io->close = mem_close;
 	io->write = NULL;
+	io->next_block = mem_next_block;
 
 	mem_io = GP_IO_PRIV(io);
 
@@ -360,6 +373,22 @@ static off_t sub_seek(gp_io *io, off_t off, enum gp_seek_whence whence)
 	return sub_io->cur - sub_io->start;
 }
 
+static ssize_t sub_next_block(gp_io *io, const void **block, size_t size)
+{
+	struct sub_io *sub_io = GP_IO_PRIV(io);
+	ssize_t ret;
+
+	size = GP_MIN(size, (size_t)(sub_io->end - sub_io->cur));
+
+	ret = gp_io_next_block(sub_io->io, block, size);
+	if (ret < 0)
+		return ret;
+
+	sub_io->cur += ret;
+
+	return ret;
+}
+
 static int sub_close(gp_io *io)
 {
 	struct sub_io *sub_io = GP_IO_PRIV(io);
@@ -390,6 +419,7 @@ gp_io *gp_io_sub_io(gp_io *pio, size_t size)
 	io->seek = sub_seek;
 	io->close = sub_close;
 	io->write = NULL;
+	io->next_block = pio->next_block ? sub_next_block : NULL;
 
 	sub_io = GP_IO_PRIV(io);
 	sub_io->cur = sub_io->start = gp_io_tell(pio);
@@ -466,6 +496,7 @@ gp_io *gp_io_wbuffer(gp_io *pio, size_t bsize)
 
 	io->write = buf_write;
 	io->close = wbuf_close;
+	io->next_block = NULL;
 	io->read = NULL;
 	io->seek = NULL;
 

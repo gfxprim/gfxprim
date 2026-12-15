@@ -621,6 +621,117 @@ static int try_io_fill_and_check(gp_io *io, unsigned int size)
 	return TST_PASSED;
 }
 
+static int check_block(gp_io *io, size_t size, ssize_t exp_size, uint8_t exp_first)
+{
+	const uint8_t *block;
+	ssize_t ret;
+
+	ret = gp_io_next_block(io, (const void **)&block, size);
+
+	if (ret != exp_size) {
+		tst_msg("Block of %zu returned %zi, expected %zi",
+		        size, ret, exp_size);
+		return 1;
+	}
+
+	if (ret > 0 && block[0] != exp_first) {
+		tst_msg("Block starts with %u, expected %u", block[0], exp_first);
+		return 1;
+	}
+
+	return 0;
+}
+
+static int test_io_next_block(void)
+{
+	uint8_t buffer[128];
+	gp_io *mem, *sub, *file, *fsub;
+	int ret = TST_FAILED;
+	unsigned int i;
+	uint8_t b;
+
+	for (i = 0; i < sizeof(buffer); i++)
+		buffer[i] = i;
+
+	mem = gp_io_mem(buffer, sizeof(buffer), NULL);
+	if (!mem) {
+		tst_msg("Failed to initialize memory I/O");
+		return TST_UNTESTED;
+	}
+
+	/* The size limits the block, the offset moves past the block */
+	if (check_block(mem, 30, 30, 0) || check_block(mem, 200, 98, 30) ||
+	    check_block(mem, 10, 0, 0))
+		goto err0;
+
+	/* The sub I/O limits the block to its size */
+	gp_io_seek(mem, 10, GP_SEEK_SET);
+
+	sub = gp_io_sub_io(mem, 100);
+	if (!sub) {
+		tst_msg("Failed to initialize sub I/O");
+		goto err0;
+	}
+
+	if (check_block(sub, 40, 40, 10))
+		goto err1;
+
+	/* Reads continue after the block */
+	if (gp_io_read(sub, &b, 1) != 1 || b != 50) {
+		tst_msg("Read after a block failed");
+		goto err1;
+	}
+
+	if (check_block(sub, 1000, 59, 51) || check_block(sub, 10, 0, 0))
+		goto err1;
+
+	if (gp_io_tell(sub) != 100 || gp_io_tell(mem) != 110) {
+		tst_msg("Wrong offsets after the blocks");
+		goto err1;
+	}
+
+	/* Unused data are returned by a seek */
+	if (gp_io_seek(sub, -10, GP_SEEK_CUR) == (off_t)-1 ||
+	    check_block(sub, 1000, 10, 100))
+		goto err1;
+
+	/* No blocks for a file and a sub I/O on the top of it */
+	file = gp_io_file(TFILE, GP_IO_WRONLY);
+	if (!file) {
+		tst_msg("Failed to open file I/O: %s", strerror(errno));
+		goto err1;
+	}
+
+	fsub = gp_io_sub_io(file, 0);
+	if (!fsub) {
+		tst_msg("Failed to initialize sub I/O");
+		goto err2;
+	}
+
+	errno = 0;
+	if (check_block(file, 10, -1, 0) || errno != ENOSYS) {
+		tst_msg("File I/O block: %s, expected ENOSYS", strerror(errno));
+		goto err3;
+	}
+
+	errno = 0;
+	if (check_block(fsub, 10, -1, 0) || errno != ENOSYS) {
+		tst_msg("Sub I/O on file block: %s, expected ENOSYS", strerror(errno));
+		goto err3;
+	}
+
+	ret = TST_PASSED;
+err3:
+	gp_io_close(fsub);
+err2:
+	gp_io_close(file);
+err1:
+	gp_io_close(sub);
+err0:
+	gp_io_close(mem);
+	return ret;
+}
+
 static int test_io_fill(void)
 {
 	gp_io io = {.read = test_io_fill_read};
@@ -968,6 +1079,10 @@ const struct tst_suite tst_suite = {
 
 		{.name = "io_fd_narrow",
 		 .tst_fn = test_io_fd_narrow,
+		 .flags = TST_CHECK_MALLOC | TST_TMPDIR},
+
+		{.name = "io_next_block",
+		 .tst_fn = test_io_next_block,
 		 .flags = TST_CHECK_MALLOC | TST_TMPDIR},
 
 		{.name = "io_fill",

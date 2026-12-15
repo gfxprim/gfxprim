@@ -11,6 +11,7 @@
 #ifndef LOADERS_GP_IO_H
 #define LOADERS_GP_IO_H
 
+#include <errno.h>
 #include <stdint.h>
 #include <sys/types.h>
 #include <core/gp_compiler.h>
@@ -60,6 +61,20 @@ struct gp_io {
 	 * @return Zero on success -1 on a failure.
          */
 	int (*close)(gp_io *self);
+
+	/**
+	 * @brief An optional next_block() callback.
+	 *
+	 * Implemented by I/Os that have the data in memory, NULL otherwise.
+	 *
+	 * @param self An I/O.
+	 * @param block Set to point to the data at the current offset.
+	 * @param size A maximal size of the block.
+	 *
+	 * @return A number of bytes in the block <= size, 0 at the end of the data
+	 *         or -1 on a failure.
+	 */
+	ssize_t (*next_block)(gp_io *self, const void **block, size_t size);
 
 	/**
 	 * @brief A mark to store offset to by the gp_io_mark().
@@ -125,6 +140,36 @@ static inline off_t gp_io_seek(gp_io *self, off_t off, enum gp_seek_whence whenc
 static inline int gp_io_close(gp_io *self)
 {
 	return self->close(self);
+}
+
+/**
+ * @brief Returns the data at the current offset without copying them.
+ *
+ * Works as gp_io_read() but instead of copying the data into a buffer returns
+ * a pointer to them. The offset is advanced past the block, data that were not
+ * used can be returned back with gp_io_seek(). The block is valid until the
+ * next operation on the I/O.
+ *
+ * Only I/Os that have the data in memory support blocks, i.e. gp_io_mem() and
+ * gp_io_sub_io() on the top of an I/O that supports blocks. Use gp_io_read()
+ * when this function fails with ENOSYS.
+ *
+ * @param self An I/O.
+ * @param block Set to point to the data at the current offset.
+ * @param size A maximal size of the block.
+ *
+ * @return A number of bytes in the block <= size, 0 at the end of the data or
+ *         -1 on a failure, with errno set to ENOSYS if the I/O does not support
+ *         blocks.
+ */
+static inline ssize_t gp_io_next_block(gp_io *self, const void **block, size_t size)
+{
+	if (!self->next_block) {
+		errno = ENOSYS;
+		return -1;
+	}
+
+	return self->next_block(self, block, size);
 }
 
 /**

@@ -536,6 +536,7 @@ static gp_io *rle(gp_io *io)
 	rle->write = NULL;
 	rle->seek = NULL;
 	rle->close = rle_close;
+	rle->next_block = NULL;
 
 	return rle;
 }
