@@ -15,7 +15,8 @@
 
 #include <zlib.h>
 
-#define BUFS 512u
+/* The compressed data are read in chunks of this size */
+#define BUFS 4096u
 
 #define OFF_MAX ((off_t)(((uint64_t)1 << (sizeof(off_t) * 8 - 1)) - 1))
 
