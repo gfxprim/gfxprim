@@ -8,6 +8,7 @@
 #include <math.h>
 #include <sys/stat.h>
 
+#include <core/gp_common.h>
 #include <core/gp_pixmap.h>
 #include <core/gp_get_put_pixel.h>
 #include <loaders/gp_loaders.h>
@@ -323,6 +324,102 @@ static struct corr_testcase cs_uncal_gamma0den_mm_null = {
 };
 
 
+/* An I/O that passes reads and seeks to the parent and does not have blocks */
+struct read_io {
+	gp_io io;
+	gp_io *parent;
+};
+
+static ssize_t read_io_read(gp_io *io, void *buf, size_t size)
+{
+	struct read_io *rio = GP_CONTAINER_OF(io, struct read_io, io);
+
+	return gp_io_read(rio->parent, buf, size);
+}
+
+static off_t read_io_seek(gp_io *io, off_t off, enum gp_seek_whence whence)
+{
+	struct read_io *rio = GP_CONTAINER_OF(io, struct read_io, io);
+
+	return gp_io_seek(rio->parent, off, whence);
+}
+
+#define TRAILER_SIZE 20000
+
+/*
+ * Loads a JPEG followed by other data from memory, the data after the image
+ * have to stay in the I/O. The JPEG is read from a memory I/O or from an I/O
+ * that supports only reads and seeks.
+ */
+static int load_jpg_trailer(const char *path, int mem_io)
+{
+	static uint8_t buf[100000];
+	struct read_io rio;
+	gp_pixmap *img;
+	gp_io *mem, *io;
+	size_t size;
+	off_t off;
+	FILE *f;
+
+	f = fopen(path, "rb");
+	if (!f) {
+		tst_msg("Failed to open %s: %s", path, strerror(errno));
+		return TST_UNTESTED;
+	}
+
+	size = fread(buf, 1, sizeof(buf) - TRAILER_SIZE, f);
+	fclose(f);
+
+	memset(buf + size, 0xaa, TRAILER_SIZE);
+
+	mem = gp_io_mem(buf, size + TRAILER_SIZE, NULL);
+	if (!mem)
+		return TST_UNTESTED;
+
+	io = mem;
+
+	if (!mem_io) {
+		rio = (struct read_io) {
+			.io = {.read = read_io_read, .seek = read_io_seek},
+			.parent = mem,
+		};
+		io = &rio.io;
+	}
+
+	img = gp_read_jpg(io, NULL);
+	off = gp_io_tell(mem);
+	gp_io_close(mem);
+
+	if (!img) {
+		if (errno == ENOSYS) {
+			tst_msg("Not Implemented");
+			return TST_SKIPPED;
+		}
+
+		tst_msg("Failed to load JPEG: %s", strerror(errno));
+		return TST_FAILED;
+	}
+
+	gp_pixmap_free(img);
+
+	if (off != (off_t)size) {
+		tst_msg("I/O at %li after the image, expected %zu", (long)off, size);
+		return TST_FAILED;
+	}
+
+	return TST_PASSED;
+}
+
+static int test_load_jpg_trailer_mem(const char *path)
+{
+	return load_jpg_trailer(path, 1);
+}
+
+static int test_load_jpg_trailer_read(const char *path)
+{
+	return load_jpg_trailer(path, 0);
+}
+
 static int test_save_jpg(gp_pixel_type pixel_type)
 {
 	gp_pixmap *pixmap;
@@ -365,6 +462,18 @@ const struct tst_suite tst_suite = {
 		 .tst_fn = test_load_jpg,
 		 .res_path = "data/jpeg/valid/100x100-cmyk-red.jpeg",
 		 .data = "100x100-cmyk-red.jpeg",
+		 .flags = TST_TMPDIR | TST_CHECK_MALLOC},
+
+		{.name = "JPEG Load with trailing data (memory)",
+		 .tst_fn = test_load_jpg_trailer_mem,
+		 .res_path = "data/jpeg/valid/100x100-red.jpeg",
+		 .data = "100x100-red.jpeg",
+		 .flags = TST_TMPDIR | TST_CHECK_MALLOC},
+
+		{.name = "JPEG Load with trailing data (read)",
+		 .tst_fn = test_load_jpg_trailer_read,
+		 .res_path = "data/jpeg/valid/100x100-red.jpeg",
+		 .data = "100x100-red.jpeg",
 		 .flags = TST_TMPDIR | TST_CHECK_MALLOC},
 
 		{.name = "JPEG Load 100x100 RGB",

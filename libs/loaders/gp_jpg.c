@@ -130,6 +130,8 @@ struct my_source_mgr {
 	struct jpeg_source_mgr mgr;
 	int start_of_file;
 	int read_failed;
+	/* The buffer holds a fake EOI instead of the I/O data */
+	int fake_eoi;
 	void *buffer;
 	size_t size;
 	gp_io *io;
@@ -169,6 +171,7 @@ static boolean fill_input_buffer(struct jpeg_decompress_struct *cinfo)
 		b[0] = 0xff;
 		b[1] = JPEG_EOI;
 		ret = 2;
+		src->fake_eoi = 1;
 	}
 
 	src->mgr.next_input_byte = src->buffer;
@@ -197,12 +200,25 @@ static void skip_input_data(struct jpeg_decompress_struct *cinfo, long num_bytes
 	}
 }
 
+/* Returns the data after the end of the image to the I/O */
+static void term_source(j_decompress_ptr cinfo)
+{
+	struct my_source_mgr *src = (void*)cinfo->src;
+	size_t unused = src->mgr.bytes_in_buffer;
+
+	if (!unused || src->fake_eoi)
+		return;
+
+	if (gp_io_seek(src->io, -(off_t)unused, GP_SEEK_CUR) == (off_t)-1)
+		GP_DEBUG(1, "Failed to seek back by %zu: %s", unused, strerror(errno));
+}
+
 static inline void init_source_mgr(struct my_source_mgr *src, gp_io *io,
                                    void *buf, size_t buf_size)
 {
 	src->mgr.init_source = dummy_src;
 	src->mgr.resync_to_restart = jpeg_resync_to_restart;
-	src->mgr.term_source = dummy_src;
+	src->mgr.term_source = term_source;
 	src->mgr.fill_input_buffer = fill_input_buffer;
 	src->mgr.skip_input_data = skip_input_data;
 	src->mgr.bytes_in_buffer = 0;
@@ -212,6 +228,7 @@ static inline void init_source_mgr(struct my_source_mgr *src, gp_io *io,
 	src->size = buf_size;
 	src->start_of_file = 1;
 	src->read_failed = 0;
+	src->fake_eoi = 0;
 }
 
 #define JPEG_COM_MAX 128
