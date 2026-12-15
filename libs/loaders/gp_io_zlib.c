@@ -73,8 +73,15 @@ static ssize_t zlib_read(gp_io *io, void *buf, size_t size)
 				to_read = GP_MIN(BUFS, priv->comp_avail);
 
 			ret = gp_io_read(priv->io, priv->inbuf, to_read);
-			if (ret < 0)
-				return ret;
+			if (ret < 0) {
+				/* Return what was decoded, the error comes with the next read */
+				if (priv->strm.avail_out != size) {
+					priv->err = errno;
+					goto out;
+				}
+
+				return -1;
+			}
 
 			if (priv->comp_size)
 				priv->comp_avail -= ret;
@@ -123,7 +130,7 @@ static ssize_t zlib_read(gp_io *io, void *buf, size_t size)
 			errno = err;
 			return -1;
 		}
-	} while (priv->strm.avail_out == size);
+	} while (priv->strm.avail_out);
 
 out:
 	bread = size - priv->strm.avail_out;

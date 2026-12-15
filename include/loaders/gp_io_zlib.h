@@ -16,6 +16,9 @@
 /**
  * @brief Creates a Zlib RAW inflate stream on the top of the existing I/O stream.
  *
+ * A read returns less data than requested only at the end of the stream or
+ * before an error.
+ *
  * When the compressed data are corrupted, the data decoded before the error
  * are returned by the reads first and only the read after them fails.
  *
