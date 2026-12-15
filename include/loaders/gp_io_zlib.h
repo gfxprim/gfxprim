@@ -16,6 +16,9 @@
 /**
  * @brief Creates a Zlib RAW inflate stream on the top of the existing I/O stream.
  *
+ * When the compressed data are corrupted, the data decoded before the error
+ * are returned by the reads first and only the read after them fails.
+ *
  * @param io An I/O.
  * @param comp_size The size of the compressed data in the I/O. The library
  *                  will not attempt to read more bytes than this. Setting

@@ -23,6 +23,7 @@ struct priv {
 	gp_io *io;
 	off_t io_start;
 	int eos;
+	int err;
 
 	size_t comp_avail;
 	size_t comp_size;
@@ -50,6 +51,11 @@ static ssize_t zlib_read(gp_io *io, void *buf, size_t size)
 	int ret;
 
 	GP_DEBUG(6, "Read %p %zu", buf, size);
+
+	if (priv->err) {
+		errno = priv->err;
+		return -1;
+	}
 
 	if (priv->eos)
 		return 0;
@@ -96,6 +102,13 @@ static ssize_t zlib_read(gp_io *io, void *buf, size_t size)
 		break;
 		default:
 			GP_DEBUG(1, "inflate() failed %i", ret);
+
+			/* Return what was decoded, the error comes with the next read */
+			if (priv->strm.avail_out != size) {
+				priv->err = EIO;
+				goto out;
+			}
+
 			errno = EIO;
 			return -1;
 		}
@@ -121,6 +134,7 @@ static int zlib_reset(struct priv *priv)
 	priv->bytes_read = 0;
 	priv->comp_avail = priv->comp_size;
 	priv->eos = 0;
+	priv->err = 0;
 
 	return 0;
 }
@@ -209,6 +223,7 @@ static gp_io *zlib_io_init(gp_io *io, size_t comp_size, int window_bits)
 	priv->bytes_read = 0;
 	priv->io_start = gp_io_tell(io);
 	priv->eos = 0;
+	priv->err = 0;
 
 	priv->strm.zalloc = Z_NULL;
 	priv->strm.zfree = Z_NULL;
