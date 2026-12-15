@@ -4,7 +4,12 @@
  */
 
 /*
- * Reads and seeks in the zlib I/O.
+ * Reads and seeks in the zlib I/O, the data are compressed by zlib when the test
+ * runs.
+ *
+ * Each stream in the read tests is read from a memory I/O, which the zlib I/O
+ * inflates in place with gp_io_next_block(), and from an I/O that supports only
+ * reads, which the zlib I/O reads into a buffer.
  */
 
 #include "../../config.h"
@@ -13,6 +18,7 @@
 #include <string.h>
 #include <errno.h>
 
+#include <core/gp_common.h>
 #include <loaders/gp_io.h>
 #include <loaders/gp_io_zlib.h>
 
@@ -358,6 +364,291 @@ static int test_seek_big(void)
 	return TST_PASSED;
 }
 
+#define DATA_SIZE 100000
+
+static uint8_t data[DATA_SIZE];
+static uint8_t comp[2 * DATA_SIZE];
+static uint8_t out[2 * DATA_SIZE];
+
+/* Data after the end of the compressed stream */
+static const char trailer[] = "Not a part of the stream";
+
+/* An I/O that passes reads and seeks to the parent and does not have blocks */
+struct read_io {
+	gp_io io;
+	gp_io *parent;
+};
+
+static ssize_t read_io_read(gp_io *io, void *buf, size_t size)
+{
+	struct read_io *rio = GP_CONTAINER_OF(io, struct read_io, io);
+
+	return gp_io_read(rio->parent, buf, size);
+}
+
+static off_t read_io_seek(gp_io *io, off_t off, enum gp_seek_whence whence)
+{
+	struct read_io *rio = GP_CONTAINER_OF(io, struct read_io, io);
+
+	return gp_io_seek(rio->parent, off, whence);
+}
+
+static void read_io_init(struct read_io *rio, gp_io *parent)
+{
+	*rio = (struct read_io) {
+		.io = {
+			.read = read_io_read,
+			.seek = read_io_seek,
+		},
+		.parent = parent,
+	};
+}
+
+struct tc {
+	/* Window bits as for deflateInit2() */
+	int window_bits;
+	gp_io *(*open)(gp_io *io, size_t comp_size);
+	/* Read the stream through a memory I/O that supports blocks */
+	int blocks;
+};
+
+/* Compressible data that do not repeat exactly */
+static void gen_data(void)
+{
+	static const char *words[] = {"lorem ", "ipsum ", "dolor ", "sit ", "amet\n"};
+	unsigned int seed = 1;
+	size_t i = 0;
+
+	while (i < DATA_SIZE) {
+		const char *w;
+
+		seed = seed * 1103515245 + 12345;
+		w = words[(seed >> 16) % 5];
+
+		while (*w && i < DATA_SIZE)
+			data[i++] = *w++;
+	}
+}
+
+/* Window bits as for deflateInit2(), 15 zlib, 15 + 16 gzip, -15 raw */
+static size_t compress_data(int window_bits)
+{
+	z_stream strm = {};
+
+	gen_data();
+
+	if (deflateInit2(&strm, 9, Z_DEFLATED, window_bits, 8, Z_DEFAULT_STRATEGY) != Z_OK)
+		return 0;
+
+	strm.next_in = data;
+	strm.avail_in = DATA_SIZE;
+	strm.next_out = comp;
+	strm.avail_out = sizeof(comp);
+
+	if (deflate(&strm, Z_FINISH) != Z_STREAM_END) {
+		deflateEnd(&strm);
+		return 0;
+	}
+
+	deflateEnd(&strm);
+
+	return strm.total_out;
+}
+
+/*
+ * Reads until the end or an error with reads of read_size, returns the result
+ * of the last read and stores the number of bytes read into len.
+ */
+static ssize_t read_all(gp_io *io, size_t read_size, size_t *len)
+{
+	ssize_t ret;
+
+	*len = 0;
+
+	for (;;) {
+		size_t size = GP_MIN(read_size, sizeof(out) - *len);
+
+		ret = gp_io_read(io, out + *len, size);
+		if (ret <= 0)
+			return ret;
+
+		*len += ret;
+	}
+}
+
+/*
+ * Opens the stream from the memory I/O, through the read_io if the test reads
+ * without blocks.
+ */
+static gp_io *open_stream(const struct tc *tc, gp_io *mem, struct read_io *rio)
+{
+	gp_io *io = mem;
+	gp_io *ret;
+
+	if (!tc->blocks) {
+		read_io_init(rio, mem);
+		io = &rio->io;
+	}
+
+	ret = tc->open(io, 0);
+	if (!ret)
+		tst_msg("Failed to open the stream: %s", strerror(errno));
+
+	return ret;
+}
+
+/*
+ * The data after the stream are left in the parent I/O, it has to be at the
+ * end of the stream after the stream was read.
+ */
+static int test_stream(const struct tc *tc)
+{
+	size_t comp_len = compress_data(tc->window_bits), len;
+	struct read_io rio;
+	gp_io *mem, *io;
+	off_t off;
+	ssize_t ret;
+
+	if (!comp_len) {
+		tst_msg("Failed to compress data");
+		return TST_UNTESTED;
+	}
+
+	memcpy(comp + comp_len, trailer, sizeof(trailer));
+
+	mem = gp_io_mem(comp, comp_len + sizeof(trailer), NULL);
+	if (!mem)
+		return TST_UNTESTED;
+
+	io = open_stream(tc, mem, &rio);
+	if (!io) {
+		gp_io_close(mem);
+		return TST_FAILED;
+	}
+
+	ret = read_all(io, 1000, &len);
+
+	gp_io_close(io);
+	off = gp_io_tell(mem);
+	gp_io_close(mem);
+
+	if (ret) {
+		tst_msg("Read failed: %s", strerror(errno));
+		return TST_FAILED;
+	}
+
+	if (len != DATA_SIZE || memcmp(out, data, DATA_SIZE)) {
+		tst_msg("Decompressed data differ, have %zu bytes", len);
+		return TST_FAILED;
+	}
+
+	if (off != (off_t)comp_len) {
+		tst_msg("Parent I/O at %li after the stream, expected %zu",
+		        (long)off, comp_len);
+		return TST_FAILED;
+	}
+
+	return TST_PASSED;
+}
+
+/*
+ * Decodes damaged data with reads of read_size, everything decoded before
+ * the damage has to be returned and then the read has to fail with exp_errno.
+ */
+static int check_damaged(const struct tc *tc, size_t comp_len, size_t read_size,
+                         int exp_errno, size_t min_len)
+{
+	struct read_io rio;
+	gp_io *mem, *io;
+	ssize_t ret;
+	size_t len;
+
+	mem = gp_io_mem(comp, comp_len, NULL);
+	if (!mem)
+		return TST_UNTESTED;
+
+	io = open_stream(tc, mem, &rio);
+	if (!io) {
+		gp_io_close(mem);
+		return TST_FAILED;
+	}
+
+	errno = 0;
+	ret = read_all(io, read_size, &len);
+
+	if (ret != -1 || errno != exp_errno) {
+		tst_msg("Read returned %zi (%s), expected -1 (%s)", ret,
+		        strerror(errno), strerror(exp_errno));
+		gp_io_close(io);
+		gp_io_close(mem);
+		return TST_FAILED;
+	}
+
+	/* The error stays */
+	errno = 0;
+	ret = gp_io_read(io, out, 1);
+
+	gp_io_close(io);
+	gp_io_close(mem);
+
+	if (ret != -1 || errno != exp_errno) {
+		tst_msg("Read after the error returned %zi (%s)", ret,
+		        strerror(errno));
+		return TST_FAILED;
+	}
+
+	if (len < min_len || memcmp(out, data, min_len)) {
+		tst_msg("Have %zu bytes decoded before the error, expected %zu",
+		        len, min_len);
+		return TST_FAILED;
+	}
+
+	tst_msg("Decoded %zu bytes before the error", len);
+
+	return TST_PASSED;
+}
+
+static int test_truncated(const struct tc *tc)
+{
+	size_t comp_len = compress_data(tc->window_bits);
+
+	if (!comp_len)
+		return TST_UNTESTED;
+
+	return check_damaged(tc, comp_len / 2, 1000, EIO, DATA_SIZE / 4);
+}
+
+/*
+ * The whole data are read by a single read, the bytes decoded before the
+ * error are decoded by the same inflate() call that fails.
+ */
+static int test_corrupted(const struct tc *tc)
+{
+	size_t comp_len = compress_data(tc->window_bits);
+
+	if (!comp_len)
+		return TST_UNTESTED;
+
+	memset(comp + 3 * comp_len / 4, 0xff, 64);
+
+	return check_damaged(tc, comp_len, sizeof(out), EBADMSG, DATA_SIZE / 2);
+}
+
+#define TCS(name, wbits, open_fn) \
+	static const struct tc name##_blocks = {wbits, open_fn, 1}; \
+	static const struct tc name##_read = {wbits, open_fn, 0};
+
+TCS(inflate_zlib, 15, gp_io_inflate)
+TCS(inflate_gzip, 15 + 16, gp_io_inflate)
+TCS(gzip, 15 + 16, gp_io_gzip)
+TCS(raw, -15, gp_io_zlib)
+
+#define TEST(desc, fn, tc) \
+	{.name = desc " (blocks)", .tst_fn = fn, .data = (void *)&tc##_blocks, \
+	 .flags = TST_CHECK_MALLOC}, \
+	{.name = desc " (read)", .tst_fn = fn, .data = (void *)&tc##_read, \
+	 .flags = TST_CHECK_MALLOC}
+
 #else
 
 static int test_read_raw(void)
@@ -399,6 +690,15 @@ const struct tst_suite tst_suite = {
 
 		{.name = "zlib seek over 64MB",
 		 .tst_fn = test_seek_big},
+
+#ifdef HAVE_ZLIB
+		TEST("inflate zlib stream", test_stream, inflate_zlib),
+		TEST("inflate gzip stream", test_stream, inflate_gzip),
+		TEST("gzip stream", test_stream, gzip),
+		TEST("zlib raw deflate", test_stream, raw),
+		TEST("inflate truncated stream", test_truncated, inflate_zlib),
+		TEST("inflate corrupted stream", test_corrupted, inflate_zlib),
+#endif /* HAVE_ZLIB */
 
 		{.name = NULL},
 	}

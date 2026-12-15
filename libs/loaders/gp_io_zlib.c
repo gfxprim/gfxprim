@@ -6,6 +6,7 @@
 #include "../../config.h"
 
 #include <errno.h>
+#include <limits.h>
 #include <stdint.h>
 #include <core/gp_debug.h>
 #include "core/gp_common.h"
@@ -15,7 +16,7 @@
 
 #include <zlib.h>
 
-/* The compressed data are read in chunks of this size */
+/* The compressed data are read in chunks of this size if not in memory */
 #define BUFS 4096u
 
 #define OFF_MAX ((off_t)(((uint64_t)1 << (sizeof(off_t) * 8 - 1)) - 1))
@@ -32,7 +33,7 @@ struct priv {
 	size_t comp_size;
 	size_t bytes_read;
 
-	char inbuf[BUFS];
+	gp_io_block blk;
 };
 
 static int zlib_close(gp_io *io)
@@ -42,9 +43,29 @@ static int zlib_close(gp_io *io)
 	GP_DEBUG(1, "Closing IO (%p)", io);
 
 	inflateEnd(&priv->strm);
+	gp_io_block_exit(&priv->blk);
 	free(io);
 
 	return 0;
+}
+
+static int zlib_next_input(struct priv *priv)
+{
+	size_t size = priv->comp_size ? priv->comp_avail : SIZE_MAX;
+	const void *block;
+	ssize_t ret;
+
+	ret = gp_io_block_next(&priv->blk, &block, GP_MIN(size, (size_t)INT_MAX));
+	if (ret < 0)
+		return -1;
+
+	if (priv->comp_size)
+		priv->comp_avail -= ret;
+
+	priv->strm.next_in = (void*)block;
+	priv->strm.avail_in = ret;
+
+	return ret;
 }
 
 static ssize_t zlib_read(gp_io *io, void *buf, size_t size)
@@ -68,12 +89,8 @@ static ssize_t zlib_read(gp_io *io, void *buf, size_t size)
 
 	do {
 		if (priv->strm.avail_in == 0) {
-			size_t to_read = BUFS;
+			ret = zlib_next_input(priv);
 
-			if (priv->comp_size)
-				to_read = GP_MIN(BUFS, priv->comp_avail);
-
-			ret = gp_io_read(priv->io, priv->inbuf, to_read);
 			if (ret < 0) {
 				/* Return what was decoded, the error comes with the next read */
 				if (priv->strm.avail_out != size) {
@@ -83,12 +100,6 @@ static ssize_t zlib_read(gp_io *io, void *buf, size_t size)
 
 				return -1;
 			}
-
-			if (priv->comp_size)
-				priv->comp_avail -= ret;
-
-			priv->strm.avail_in = ret;
-			priv->strm.next_in = (void*)priv->inbuf;
 		}
 
 		//priv->strm.next_out = buf + (size - priv->strm.avail_out);
@@ -105,7 +116,7 @@ static ssize_t zlib_read(gp_io *io, void *buf, size_t size)
 			/* Attempt to seek back in the parent I/O stream */
 			if (priv->strm.avail_in) {
 				GP_DEBUG(1, "Seeking back by %zu", (size_t)priv->strm.avail_in);
-				gp_io_seek(priv->io, -(int)priv->strm.avail_in, GP_SEEK_CUR);
+				gp_io_seek(priv->io, -(off_t)priv->strm.avail_in, GP_SEEK_CUR);
 			}
 
 			goto out;
@@ -238,8 +249,13 @@ int gp_io_zlib_reset(gp_io *io, gp_io *sub_io, size_t comp_size)
 	GP_DEBUG(1, "Resseting I/O (%p) (parent %p) size %zu",
 	         io, sub_io, comp_size);
 
+	gp_io_block_exit(&priv->blk);
+
 	priv->io = sub_io;
 	priv->comp_size = comp_size;
+
+	if (gp_io_block_init(&priv->blk, sub_io, BUFS))
+		return 1;
 
 	return zlib_reset(priv);
 }
@@ -280,6 +296,11 @@ static gp_io *zlib_io_init(gp_io *io, size_t comp_size, int window_bits)
 		goto err1;
 	}
 
+	if (gp_io_block_init(&priv->blk, io, BUFS)) {
+		err = errno;
+		goto err2;
+	}
+
 	new->close = zlib_close;
 	new->read  = zlib_read;
 	new->write = NULL;
@@ -289,6 +310,8 @@ static gp_io *zlib_io_init(gp_io *io, size_t comp_size, int window_bits)
 	GP_DEBUG(1, "Initialized ZlibIO (%p)", new);
 
 	return new;
+err2:
+	inflateEnd(&priv->strm);
 err1:
 	free(new);
 	errno = err;
