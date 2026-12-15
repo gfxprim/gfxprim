@@ -11,6 +11,8 @@
 #ifndef CORE_GP_BLIT_H
 #define CORE_GP_BLIT_H
 
+#include <core/gp_types.h>
+
 /**
  * @brief Blits a rectangle from src into a dst.
  * @ingroup gfx
