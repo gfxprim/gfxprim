@@ -23,6 +23,7 @@
  *
  * - EBADMSG when the compressed data are corrupted
  * - EIO when the compressed data end before the end of the stream
+ * - ENOMEM when zlib fails to allocate memory
  *
  * @param io An I/O.
  * @param comp_size The size of the compressed data in the I/O. The library

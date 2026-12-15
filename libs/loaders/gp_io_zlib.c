@@ -48,7 +48,7 @@ static ssize_t zlib_read(gp_io *io, void *buf, size_t size)
 {
 	struct priv *priv = GP_IO_PRIV(io);
 	size_t bread;
-	int ret;
+	int ret, err;
 
 	GP_DEBUG(6, "Read %p %zu", buf, size);
 
@@ -110,13 +110,16 @@ static ssize_t zlib_read(gp_io *io, void *buf, size_t size)
 		default:
 			GP_DEBUG(1, "inflate() failed %i", ret);
 
+			/* The window is allocated by the first inflate() */
+			err = ret == Z_MEM_ERROR ? ENOMEM : EBADMSG;
+
 			/* Return what was decoded, the error comes with the next read */
 			if (priv->strm.avail_out != size) {
-				priv->err = EBADMSG;
+				priv->err = err;
 				goto out;
 			}
 
-			errno = EBADMSG;
+			errno = err;
 			return -1;
 		}
 	} while (priv->strm.avail_out == size);
@@ -219,6 +222,7 @@ static gp_io *zlib_io_init(gp_io *io, size_t comp_size, int window_bits)
 
 	if (!new) {
 		GP_DEBUG(1, "Malloc failed :(");
+		errno = ENOMEM;
 		return NULL;
 	}
 
@@ -242,7 +246,7 @@ static gp_io *zlib_io_init(gp_io *io, size_t comp_size, int window_bits)
 	if (ret != Z_OK) {
 		//TODO better err and message
 		GP_DEBUG(1, "inflateInit() failed: %i", ret);
-		err = EIO;
+		err = ret == Z_MEM_ERROR ? ENOMEM : EIO;
 		goto err1;
 	}
 
