@@ -173,6 +173,58 @@ static inline ssize_t gp_io_next_block(gp_io *self, const void **block, size_t s
 }
 
 /**
+ * @brief A block reader with a fallback for I/Os without blocks.
+ *
+ * Reads the I/O by gp_io_next_block() when the I/O supports blocks and by
+ * gp_io_read() into a buffer, which is allocated only in this case, when it
+ * does not.
+ */
+typedef struct gp_io_block {
+	/** @brief The I/O to read from. */
+	gp_io *io;
+	/** @brief A buffer for I/Os without blocks, NULL otherwise. */
+	void *buf;
+	/** @brief The buffer size. */
+	size_t buf_size;
+} gp_io_block;
+
+/**
+ * @brief Initializes a block reader.
+ *
+ * @param self A block reader.
+ * @param io An I/O to read from.
+ * @param buf_size A size of the buffer, which is allocated if the I/O does not
+ *                 support blocks, it limits the block size in this case.
+ *
+ * @return Zero on success, non-zero on a failure and errno is set.
+ */
+int gp_io_block_init(gp_io_block *self, gp_io *io, size_t buf_size);
+
+/**
+ * @brief Returns the next block of data.
+ *
+ * Works as gp_io_next_block(), for an I/O without blocks the data are read
+ * into the block reader buffer.
+ *
+ * @param self A block reader.
+ * @param block Set to point to the data.
+ * @param size A maximal size of the block.
+ *
+ * @return A number of bytes in the block <= size, 0 at the end of the data or
+ *         -1 on a failure.
+ */
+ssize_t gp_io_block_next(gp_io_block *self, const void **block, size_t size);
+
+/**
+ * @brief Frees the block reader buffer.
+ *
+ * The I/O is not closed.
+ *
+ * @param self A block reader.
+ */
+void gp_io_block_exit(gp_io_block *self);
+
+/**
  * @brief A wrapper around gp_io::write() for a single byte.
  *
  * @param self An I/O.

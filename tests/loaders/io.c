@@ -732,6 +732,119 @@ err0:
 	return ret;
 }
 
+/* Reads the I/O by blocks of size, the data have to be start, start + 1 ... */
+static int read_blocks(gp_io_block *blk, size_t start, size_t size,
+                       size_t exp_len, size_t exp_block)
+{
+	const uint8_t *block;
+	size_t len = 0, i;
+	ssize_t ret;
+
+	while ((ret = gp_io_block_next(blk, (const void **)&block, size)) > 0) {
+		if (len + ret < exp_len && (size_t)ret != exp_block) {
+			tst_msg("Block size %zi, expected %zu", ret, exp_block);
+			return 1;
+		}
+
+		for (i = 0; i < (size_t)ret; i++) {
+			if (block[i] != (uint8_t)(start + len + i)) {
+				tst_msg("Wrong data at %zu", start + len + i);
+				return 1;
+			}
+		}
+
+		len += ret;
+	}
+
+	if (ret < 0) {
+		tst_msg("Block read failed: %s", strerror(errno));
+		return 1;
+	}
+
+	if (len != exp_len) {
+		tst_msg("Read %zu bytes, expected %zu", len, exp_len);
+		return 1;
+	}
+
+	return 0;
+}
+
+static int test_io_block(void)
+{
+	uint8_t buffer[1000];
+	gp_io_block blk;
+	int ret = TST_FAILED;
+	unsigned int i;
+	gp_io *io;
+
+	for (i = 0; i < sizeof(buffer); i++)
+		buffer[i] = i;
+
+	/* In place blocks, the buffer size does not limit them */
+	io = gp_io_mem(buffer, sizeof(buffer), NULL);
+	if (!io) {
+		tst_msg("Failed to initialize memory I/O");
+		return TST_UNTESTED;
+	}
+
+	if (gp_io_block_init(&blk, io, 10)) {
+		tst_msg("Block init failed: %s", strerror(errno));
+		gp_io_close(io);
+		return TST_FAILED;
+	}
+
+	if (blk.buf) {
+		tst_msg("Buffer allocated for memory I/O");
+		goto err_mem;
+	}
+
+	if (read_blocks(&blk, 0, 300, sizeof(buffer), 300))
+		goto err_mem;
+
+	gp_io_block_exit(&blk);
+	gp_io_close(io);
+
+	/* Read into the buffer, the buffer size limits the blocks */
+	io = gp_io_file(TFILE, GP_IO_WRONLY);
+	if (!io || gp_io_write(io, buffer, sizeof(buffer)) != sizeof(buffer) ||
+	    gp_io_close(io)) {
+		tst_msg("Failed to write test file: %s", strerror(errno));
+		return TST_UNTESTED;
+	}
+
+	io = gp_io_file(TFILE, GP_IO_RDONLY);
+	if (!io) {
+		tst_msg("Failed to open file I/O: %s", strerror(errno));
+		return TST_UNTESTED;
+	}
+
+	if (gp_io_block_init(&blk, io, 64)) {
+		tst_msg("Block init failed: %s", strerror(errno));
+		gp_io_close(io);
+		return TST_FAILED;
+	}
+
+	if (!blk.buf) {
+		tst_msg("No buffer allocated for file I/O");
+		goto err_file;
+	}
+
+	if (read_blocks(&blk, 0, 300, sizeof(buffer), 64))
+		goto err_file;
+
+	/* Unused data are returned by a seek */
+	if (gp_io_seek(io, 100, GP_SEEK_SET) != 100 ||
+	    read_blocks(&blk, 100, 10, sizeof(buffer) - 100, 10))
+		goto err_file;
+
+	ret = TST_PASSED;
+err_file:
+err_mem:
+	gp_io_block_exit(&blk);
+	gp_io_close(io);
+	return ret;
+}
+
 static int test_io_fill(void)
 {
 	gp_io io = {.read = test_io_fill_read};
@@ -1083,6 +1196,10 @@ const struct tst_suite tst_suite = {
 
 		{.name = "io_next_block",
 		 .tst_fn = test_io_next_block,
+		 .flags = TST_CHECK_MALLOC | TST_TMPDIR},
+
+		{.name = "io_block",
+		 .tst_fn = test_io_block,
 		 .flags = TST_CHECK_MALLOC | TST_TMPDIR},
 
 		{.name = "io_fill",

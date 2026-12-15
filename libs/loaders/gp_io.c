@@ -286,6 +286,41 @@ gp_io *gp_io_mem(void *buf, size_t size, void (*free)(void *))
 	return io;
 }
 
+int gp_io_block_init(gp_io_block *self, gp_io *io, size_t buf_size)
+{
+	self->io = io;
+	self->buf = NULL;
+	self->buf_size = buf_size;
+
+	if (io->next_block)
+		return 0;
+
+	self->buf = malloc(buf_size);
+	if (!self->buf) {
+		GP_DEBUG(1, "Malloc failed :(");
+		errno = ENOMEM;
+		return 1;
+	}
+
+	return 0;
+}
+
+ssize_t gp_io_block_next(gp_io_block *self, const void **block, size_t size)
+{
+	if (!self->buf)
+		return gp_io_next_block(self->io, block, size);
+
+	*block = self->buf;
+
+	return gp_io_read(self->io, self->buf, GP_MIN(size, self->buf_size));
+}
+
+void gp_io_block_exit(gp_io_block *self)
+{
+	free(self->buf);
+	self->buf = NULL;
+}
+
 struct sub_io {
 	/* Points to parent IO */
 	off_t start;

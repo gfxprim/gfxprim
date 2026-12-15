@@ -15,6 +15,9 @@ gp_gif
 gp_ico
 gp_init_rar
 gp_init_zip
+gp_io_block_exit
+gp_io_block_init
+gp_io_block_next
 gp_io_file
 gp_io_fill
 gp_io_flush
