@@ -139,57 +139,64 @@ enum state {
 	S_INT,
 };
 
+#define PNM_BUF_SIZE 16384
+
 /*
- * Simple buffer implementation on the top of the GP_IO
+ * Simple buffer implementation on the top of the gp_io_block reader, the data
+ * are parsed in place for I/Os that have blocks.
  */
 struct buf {
-	uint8_t buf[100];
-	unsigned int buf_end;
-	unsigned int buf_pos;
-	gp_io *io;
+	const uint8_t *pos;
+	const uint8_t *end;
+	gp_io_block blk;
 	unsigned int skipped;
 	unsigned int clamped;
 };
 
-#define DECLARE_BUFFER(name, bio) \
-	struct buf name = {.buf_end = 0, .buf_pos = 0, .io = bio}
+static int buf_init(struct buf *buf, gp_io *io)
+{
+	*buf = (struct buf) {};
+
+	return gp_io_block_init(&buf->blk, io, PNM_BUF_SIZE);
+}
 
 static int getb(struct buf *buf)
 {
-	int ret;
+	const void *block;
+	ssize_t ret;
 
-	if (buf->buf_pos < buf->buf_end)
-		return buf->buf[buf->buf_pos++];
+	if (buf->pos < buf->end)
+		return *buf->pos++;
 
-	ret = gp_io_read(buf->io, buf->buf, sizeof(buf->buf));
+	ret = gp_io_block_next(&buf->blk, &block, SIZE_MAX);
 
 	if (ret <= 0)
 		return EOF;
 
-	buf->buf_pos = 1;
-	buf->buf_end = ret;
+	buf->pos = block;
+	buf->end = buf->pos + ret;
 
-	return buf->buf[0];
+	return *buf->pos++;
 }
 
-static void ungetb(struct buf *buf, uint8_t byte)
+/* Returns the last byte returned by getb() back to the buffer */
+static void ungetb(struct buf *buf)
 {
-	buf->buf[--buf->buf_pos] = byte;
+	buf->pos--;
 }
 
 static int fillb(struct buf *buf, void *ptr, size_t size)
 {
-	unsigned int buffered = buf->buf_end - buf->buf_pos;
+	size_t buffered = buf->end - buf->pos;
 
 	if (buffered) {
-		unsigned int to_copy = GP_MIN(buffered, size);
-		memcpy(ptr, buf->buf + buf->buf_pos, to_copy);
-		buf->buf_pos += to_copy;
+		size_t to_copy = GP_MIN(buffered, size);
+		memcpy(ptr, buf->pos, to_copy);
+		buf->pos += to_copy;
 	}
 
-	//TODO: refill buffer if request < 128
 	if (size > buffered) {
-		return gp_io_fill(buf->io, (char*)ptr + buffered,
+		return gp_io_fill(buf->blk.io, (char*)ptr + buffered,
 		                 size - buffered);
 	}
 
@@ -202,11 +209,13 @@ static int fillb(struct buf *buf, void *ptr, size_t size)
  */
 static void buf_exit(struct buf *buf)
 {
-	unsigned int buffered = buf->buf_end - buf->buf_pos;
+	size_t buffered = buf->end - buf->pos;
 	int err = errno;
 
-	if (buffered && gp_io_seek(buf->io, -(off_t)buffered, GP_SEEK_CUR) == (off_t)-1)
-		GP_DEBUG(1, "Failed to seek back by %u", buffered);
+	if (buffered && gp_io_seek(buf->blk.io, -(off_t)buffered, GP_SEEK_CUR) == (off_t)-1)
+		GP_DEBUG(1, "Failed to seek back by %zu", buffered);
+
+	gp_io_block_exit(&buf->blk);
 
 	errno = err;
 }
@@ -306,7 +315,7 @@ static int load_header(struct buf *buf, struct pnm_header *header)
 					header->depth = val;
 					goto out;
 				}
-				ungetb(buf, c);
+				ungetb(buf);
 				state = S_START;
 			break;
 			}
@@ -743,8 +752,11 @@ static int read_pnm(gp_io *io, gp_pixmap **img, gp_image_info *image_info,
                     gp_progress_cb *callback, read_data_fn read_data)
 {
 	struct pnm_header header;
-	DECLARE_BUFFER(buf, io);
+	struct buf buf;
 	int err, ret = 0;
+
+	if (buf_init(&buf, io))
+		return 1;
 
 	gp_image_info_clear(image_info);
 
