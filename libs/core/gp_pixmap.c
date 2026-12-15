@@ -29,6 +29,33 @@ static uint32_t get_bpr(uint32_t bpp, uint32_t w)
 	return bits_per_row / 8 + padd;
 }
 
+/*
+ * Zeroes the bytes at the end of the rows that are not fully used by pixels,
+ * the bits that pad rows of pixel types smaller than a byte and the stride.
+ *
+ * Drawing writes only pixels inside the width, while image writers save
+ * whole rows, so the padding would be saved uninitialized.
+ */
+static void zero_padding(uint8_t *pixels, uint32_t bpp, gp_size w, gp_size h,
+                         size_t bpr)
+{
+	size_t used = (uint64_t)bpp * w / 8;
+	gp_size y;
+
+	if (used == bpr)
+		return;
+
+	/* Usually just the last byte of a row without a stride */
+	if (bpr - used == 1) {
+		for (y = 0; y < h; y++)
+			pixels[y * bpr + used] = 0;
+		return;
+	}
+
+	for (y = 0; y < h; y++)
+		memset(pixels + y * bpr + used, 0, bpr - used);
+}
+
 gp_pixmap *gp_pixmap_alloc_ex(gp_size w, gp_size h, gp_pixel_type type, uint32_t stride)
 {
 	gp_pixmap *pixmap;
@@ -102,6 +129,8 @@ gp_pixmap *gp_pixmap_alloc_ex(gp_size w, gp_size h, gp_pixel_type type, uint32_t
 		errno = ENOMEM;
 		return NULL;
 	}
+
+	zero_padding(pixels, bpp, w, h, bpr);
 
 	pixmap->pixels = pixels;
 	pixmap->pixels_allocated = 1;
@@ -193,6 +222,8 @@ int gp_pixmap_resize(gp_pixmap *pixmap, gp_size w, gp_size h)
 	if (!pixels)
 		return ENOMEM;
 
+	zero_padding(pixels, bpp, w, h, bpr);
+
 	pixmap->w = w;
 	pixmap->h = h;
 	pixmap->bytes_per_row = bpr;
@@ -223,8 +254,12 @@ gp_pixmap *gp_pixmap_copy(const gp_pixmap *src, enum gp_pixmap_copy_flags flags)
 	new->pixels = pixels;
 	new->pixmap_allocated = 1;
 
-	if (flags & GP_PIXMAP_COPY_PIXELS)
+	if (flags & GP_PIXMAP_COPY_PIXELS) {
 		memcpy(pixels, src->pixels, src->bytes_per_row * src->h);
+	} else {
+		zero_padding(pixels, gp_pixel_size(src->pixel_type),
+		             src->w, src->h, src->bytes_per_row);
+	}
 
 	new->bytes_per_row = src->bytes_per_row;
 	new->offset        = 0;

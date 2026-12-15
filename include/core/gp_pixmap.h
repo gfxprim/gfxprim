@@ -164,7 +164,9 @@ struct gp_pixmap {
  * with gp_pixmap_resize() to non-zero w and h in order to actually draw any
  * pixels.
  *
- * The content of gp_pixmap::pixels buffer is undefined.
+ * The pixel values in gp_pixmap::pixels buffer are undefined. The bytes at
+ * the end of the rows that are not fully used by pixels, i.e. the bits that
+ * pad rows of pixel types smaller than a byte and the stride, are zeroed.
  *
  * The pixmap has to be freed with gp_pixmap_free() when no longer needed.
  *
