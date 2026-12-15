@@ -24,7 +24,6 @@ struct priv {
 	off_t io_start;
 	int eos;
 
-	uint32_t crc;
 	size_t comp_avail;
 	size_t comp_size;
 	size_t bytes_read;
@@ -105,7 +104,6 @@ static ssize_t zlib_read(gp_io *io, void *buf, size_t size)
 out:
 	bread = size - priv->strm.avail_out;
 	priv->bytes_read += bread;
-	priv->crc = crc32(priv->crc, buf, bread);
 
 	return bread;
 }
@@ -122,7 +120,6 @@ static int zlib_reset(struct priv *priv)
 
 	priv->bytes_read = 0;
 	priv->comp_avail = priv->comp_size;
-        priv->crc = crc32(0, NULL, 0);
 	priv->eos = 0;
 
 	return 0;
@@ -210,7 +207,6 @@ static gp_io *zlib_io_init(gp_io *io, size_t comp_size, int window_bits)
 	priv->comp_avail = comp_size;
 	priv->comp_size  = comp_size;
 	priv->bytes_read = 0;
-        priv->crc = crc32(0, NULL, 0);
 	priv->io_start = gp_io_tell(io);
 	priv->eos = 0;
 
