@@ -270,6 +270,11 @@ gp_io *gp_io_gzip(gp_io *io, size_t comp_size)
 	return zlib_io_init(io, comp_size, 31);
 }
 
+gp_io *gp_io_inflate(gp_io *io, size_t comp_size)
+{
+	return zlib_io_init(io, comp_size, 47);
+}
+
 #else
 
 gp_io *gp_io_zlib(gp_io *io, size_t comp_size)
@@ -279,6 +284,12 @@ gp_io *gp_io_zlib(gp_io *io, size_t comp_size)
 }
 
 gp_io *gp_io_gzip(gp_io *io, size_t comp_size)
+{
+	errno = ENOSYS;
+	return NULL;
+}
+
+gp_io *gp_io_inflate(gp_io *io, size_t comp_size)
 {
 	errno = ENOSYS;
 	return NULL;
