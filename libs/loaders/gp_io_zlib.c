@@ -71,8 +71,15 @@ static ssize_t zlib_read(gp_io *io, void *buf, size_t size)
 				to_read = GP_MIN(BUFS, priv->comp_avail);
 
 			ret = gp_io_read(priv->io, priv->inbuf, to_read);
-			if (ret <= 0)
+			if (ret < 0)
 				return ret;
+
+			/* The input ended before the end of the deflate stream */
+			if (ret == 0) {
+				GP_DEBUG(1, "Truncated stream");
+				errno = EIO;
+				return -1;
+			}
 
 			if (priv->comp_size)
 				priv->comp_avail -= ret;
@@ -105,11 +112,11 @@ static ssize_t zlib_read(gp_io *io, void *buf, size_t size)
 
 			/* Return what was decoded, the error comes with the next read */
 			if (priv->strm.avail_out != size) {
-				priv->err = EIO;
+				priv->err = EBADMSG;
 				goto out;
 			}
 
-			errno = EIO;
+			errno = EBADMSG;
 			return -1;
 		}
 	} while (priv->strm.avail_out == size);
