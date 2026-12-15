@@ -126,15 +126,17 @@ static int load_cmyk(struct jpeg_decompress_struct *cinfo, gp_pixmap *ret,
 }
 
 
+/* The I/O is read in chunks of this size if not in memory */
+#define JPG_BUF_SIZE 16384
+
 struct my_source_mgr {
 	struct jpeg_source_mgr mgr;
 	int start_of_file;
 	int read_failed;
-	/* The buffer holds a fake EOI instead of the I/O data */
+	/* The block is a fake EOI instead of the I/O data */
 	int fake_eoi;
-	void *buffer;
-	size_t size;
-	gp_io *io;
+	uint8_t eoi[2];
+	gp_io_block blk;
 };
 
 static void dummy_src(j_decompress_ptr GP_UNUSED(cinfo))
@@ -143,10 +145,11 @@ static void dummy_src(j_decompress_ptr GP_UNUSED(cinfo))
 
 static boolean fill_input_buffer(struct jpeg_decompress_struct *cinfo)
 {
-	int ret;
 	struct my_source_mgr* src = (void*)cinfo->src;
+	const void *block;
+	ssize_t ret;
 
-	ret = gp_io_read(src->io, src->buffer, src->size);
+	ret = gp_io_block_next(&src->blk, &block, SIZE_MAX);
 
 	if (ret <= 0) {
 		/*
@@ -154,7 +157,7 @@ static boolean fill_input_buffer(struct jpeg_decompress_struct *cinfo)
 		 * two bytes of a truncated 64kB marker segment.
 		 */
 		if (!src->read_failed)
-			GP_WARN("Failed to fill buffer, IORead returned %i", ret);
+			GP_WARN("Failed to fill buffer, IORead returned %zi", ret);
 
 		src->read_failed = 1;
 
@@ -167,14 +170,14 @@ static boolean fill_input_buffer(struct jpeg_decompress_struct *cinfo)
 		 * segment or other kind of error but we may as well happen to
 		 * load slightly corrupted image.
 		 */
-		char *b = src->buffer;
-		b[0] = 0xff;
-		b[1] = JPEG_EOI;
+		src->eoi[0] = 0xff;
+		src->eoi[1] = JPEG_EOI;
+		block = src->eoi;
 		ret = 2;
 		src->fake_eoi = 1;
 	}
 
-	src->mgr.next_input_byte = src->buffer;
+	src->mgr.next_input_byte = block;
 	src->mgr.bytes_in_buffer = ret;
 	src->start_of_file = 0;
 
@@ -189,7 +192,7 @@ static void skip_input_data(struct jpeg_decompress_struct *cinfo, long num_bytes
 	GP_DEBUG(3, "Skipping %li bytes", num_bytes);
 
 	if (src->mgr.bytes_in_buffer < (unsigned long)num_bytes) {
-		ret = gp_io_seek(src->io, num_bytes - src->mgr.bytes_in_buffer, GP_SEEK_CUR);
+		ret = gp_io_seek(src->blk.io, num_bytes - src->mgr.bytes_in_buffer, GP_SEEK_CUR);
 		//TODO: Call jpeg error
 		if (ret == (off_t)-1)
 			GP_FATAL("Failed to skip data: %s", strerror(errno));
@@ -209,12 +212,11 @@ static void term_source(j_decompress_ptr cinfo)
 	if (!unused || src->fake_eoi)
 		return;
 
-	if (gp_io_seek(src->io, -(off_t)unused, GP_SEEK_CUR) == (off_t)-1)
+	if (gp_io_seek(src->blk.io, -(off_t)unused, GP_SEEK_CUR) == (off_t)-1)
 		GP_DEBUG(1, "Failed to seek back by %zu: %s", unused, strerror(errno));
 }
 
-static inline void init_source_mgr(struct my_source_mgr *src, gp_io *io,
-                                   void *buf, size_t buf_size)
+static inline int init_source_mgr(struct my_source_mgr *src, gp_io *io)
 {
 	src->mgr.init_source = dummy_src;
 	src->mgr.resync_to_restart = jpeg_resync_to_restart;
@@ -223,12 +225,11 @@ static inline void init_source_mgr(struct my_source_mgr *src, gp_io *io,
 	src->mgr.skip_input_data = skip_input_data;
 	src->mgr.bytes_in_buffer = 0;
 	src->mgr.next_input_byte = NULL;
-	src->io = io;
-	src->buffer = buf;
-	src->size = buf_size;
 	src->start_of_file = 1;
 	src->read_failed = 0;
 	src->fake_eoi = 0;
+
+	return gp_io_block_init(&src->blk, io, JPG_BUF_SIZE);
 }
 
 #define JPEG_COM_MAX 128
@@ -323,10 +324,12 @@ int gp_read_jpg_ex(gp_io *io, gp_pixmap **img,
 	struct my_jpg_err my_err;
 	gp_pixmap *ret = NULL;
 	gp_correction_desc corr_desc = {.corr_type = -1};
-	uint8_t buf[1024];
 	int err;
 
 	gp_image_info_clear(image_info);
+
+	if (init_source_mgr(&src, io))
+		return 1;
 
 	cinfo.err = jpeg_std_error(&my_err.error_mgr);
 	my_err.error_mgr.error_exit = my_error_exit;
@@ -337,7 +340,6 @@ int gp_read_jpg_ex(gp_io *io, gp_pixmap **img,
 	}
 
 	jpeg_create_decompress(&cinfo);
-	init_source_mgr(&src, io, buf, sizeof(buf));
 	cinfo.src = (void*)&src;
 
 	save_jpg_markers(&cinfo);
@@ -420,6 +422,7 @@ int gp_read_jpg_ex(gp_io *io, gp_pixmap **img,
 	jpeg_finish_decompress(&cinfo);
 exit:
 	jpeg_destroy_decompress(&cinfo);
+	gp_io_block_exit(&src.blk);
 
 	gp_progress_cb_done(callback);
 
@@ -431,6 +434,7 @@ err2:
 	gp_pixmap_free(ret);
 err1:
 	jpeg_destroy_decompress(&cinfo);
+	gp_io_block_exit(&src.blk);
 	errno = err;
 	return 1;
 }
