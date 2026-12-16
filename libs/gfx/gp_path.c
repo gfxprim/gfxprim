@@ -621,6 +621,29 @@ static void sort_crossings(struct crossing *cross, size_t cnt)
 	}
 }
 
+/*
+ * Most of the paths are small polygons with a handful of edges, the qsort()
+ * call overhead dominates for these and an insertion sort is faster.
+ */
+static void sort_edges(struct edge *edges, size_t cnt)
+{
+	size_t i, j;
+
+	if (cnt > 32) {
+		qsort(edges, cnt, sizeof(struct edge), cmp_edges);
+		return;
+	}
+
+	for (i = 1; i < cnt; i++) {
+		struct edge tmp = edges[i];
+
+		for (j = i; j && edges[j-1].ytop > tmp.ytop; j--)
+			edges[j] = edges[j-1];
+
+		edges[j] = tmp;
+	}
+}
+
 /* Rounds a fixed point coordinate up to a whole pixel. */
 static gp_coord fp_ceil(int64_t v)
 {
@@ -697,7 +720,7 @@ static void fill_path(const gp_path *path, const struct fill_ctx *ctx,
 	if (!ecnt)
 		goto out;
 
-	qsort(edges, ecnt, sizeof(struct edge), cmp_edges);
+	sort_edges(edges, ecnt);
 
 	ymin = edges[0].ytop;
 	ymax = edges[0].ybot;
