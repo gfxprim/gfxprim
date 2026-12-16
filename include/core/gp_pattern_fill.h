@@ -263,6 +263,15 @@ enum gp_pixel_pattern {
 #define GP_PIXEL_PATTERN_CNT 12
 
 /**
+ * @brief Number of pattern lookup tables.
+ *
+ * One for every value that fits into #GP_PIXEL_PATTERN_MASK, so that any pixel
+ * value can be looked up. #GP_PIXEL_PATTERN_BG is a tile with no foreground
+ * and the values past it draw the foreground as #GP_PIXEL_PATTERN_FG does.
+ */
+#define GP_PIXEL_PATTERN_TABLES 16
+
+/**
  * @brief Pattern mask.
  *
  * After applying a pattern mask on a pixel the value can be compared
@@ -441,7 +450,7 @@ static inline gp_pixel gp_pixel_pattern_alpha(uint8_t fg_color,
 /**
  * @brief A pattern lookup tables.
  */
-extern uint8_t *gp_pixel_pattern_lookup_table[GP_PIXEL_PATTERN_CNT];
+extern uint8_t *gp_pixel_pattern_lookup_table[GP_PIXEL_PATTERN_TABLES];
 
 /**
  * @brief Returns a pattern lookup table.
@@ -453,6 +462,29 @@ static inline uint8_t *gp_pixel_pattern_lookup_table_get(enum gp_pixel_pattern p
 {
 	return gp_pixel_pattern_lookup_table[pattern];
 }
+
+/**
+ * @brief Resolves a pattern pixel for a single pixel of a pixmap.
+ *
+ * Picks the foreground or the background color the pattern has at x, y, the
+ * same one a row or a column of the pattern would draw there, and the same for
+ * the alpha channel when the pixel has an alpha pattern.
+ *
+ * This is what draws a pattern one pixel at a time, which lines, circles and
+ * the rest of the primitives that write single pixels do.
+ *
+ * @param pixmap A pixmap the pixel is drawn into, for its pixel type and
+ *               offset.
+ * @param pixel A pattern pixel, see gp_pixel_pattern(), replaced with the
+ *              color to write.
+ * @param x A column the pixel is drawn at.
+ * @param y A row the pixel is drawn at.
+ *
+ * @return Zero if the pixel is written, non-zero if it comes out fully
+ *         transparent and is not drawn at all.
+ */
+int gp_pixel_pattern_resolve(const gp_pixmap *pixmap, gp_pixel *pixel,
+                             gp_coord x, gp_coord y);
 
 /**
  * @brief Maps a foreground coverage to the nearest pattern.

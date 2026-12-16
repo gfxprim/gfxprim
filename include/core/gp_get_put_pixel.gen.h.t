@@ -64,6 +64,8 @@
 #include <core/gp_get_set_bits.h>
 #include <core/gp_get_set_bytes.h>
 #include <core/gp_pixmap.h>
+#include <core/gp_compiler.h>
+#include <core/gp_pattern_fill.h>
 
 @ for ps in pixelpacks:
 
@@ -232,6 +234,14 @@ static inline void gp_putpixel_raw_{{ ps.suffix }}(gp_pixmap *c, gp_coord x, gp_
 	 */
 	GP_SET_BYTES1(GP_PIXEL_ADDR_{{ ps.suffix }}(c, x, y), p);
 @     elif ps.size == 1 or ps.size == 2 or ps.size == 4:
+	/*
+	 * Pattern pixels exist only up to four bits per pixel, the pattern
+	 * picks a color for this particular pixel.
+	 */
+	if (GP_UNLIKELY(gp_pixel_is_pattern(p)) &&
+	    gp_pixel_pattern_resolve(c, &p, x, y))
+		return;
+
 	/*
 	 * Whole pixel is stored one byte
 	 *

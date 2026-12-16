@@ -5,6 +5,7 @@
 
 #include <stddef.h>
 #include <core/gp_pixel.h>
+#include <core/gp_pixmap.h>
 #include <core/gp_pattern_fill.h>
 
 /*
@@ -23,6 +24,7 @@
  * that every lookup has to test for.
  */
 static uint8_t pattern_fg[4] = {0xff, 0xff, 0xff, 0xff};
+static uint8_t pattern_bg[4] = {0x00, 0x00, 0x00, 0x00};
 static uint8_t pattern_50[4] = {0x55, 0xaa, 0x55, 0xaa};
 static uint8_t pattern_asc_25[4] = {0x11, 0x22, 0x44, 0x88};
 static uint8_t pattern_dsc_25[4] = {0x88, 0x44, 0x22, 0x11};
@@ -35,7 +37,7 @@ static uint8_t pattern_dots_75[4] = {0x55, 0xff, 0x55, 0xff};
 static uint8_t pattern_dots_87_5[4] = {0x77, 0xff, 0xdd, 0xff};
 static uint8_t pattern_dots_93_75[4] = {0x77, 0xff, 0xff, 0xff};
 
-uint8_t *gp_pixel_pattern_lookup_table[GP_PIXEL_PATTERN_CNT] = {
+uint8_t *gp_pixel_pattern_lookup_table[GP_PIXEL_PATTERN_TABLES] = {
 	[GP_PIXEL_PATTERN_FG] = pattern_fg,
 	[GP_PIXEL_PATTERN_50] = pattern_50,
 	[GP_PIXEL_PATTERN_ASC_25] = pattern_asc_25,
@@ -48,7 +50,37 @@ uint8_t *gp_pixel_pattern_lookup_table[GP_PIXEL_PATTERN_CNT] = {
 	[GP_PIXEL_PATTERN_DOTS_75] = pattern_dots_75,
 	[GP_PIXEL_PATTERN_DOTS_87_5] = pattern_dots_87_5,
 	[GP_PIXEL_PATTERN_DOTS_93_75] = pattern_dots_93_75,
+	[GP_PIXEL_PATTERN_BG] = pattern_bg,
+	/* Not patterns, any pixel value has to be safe to look up */
+	[GP_PIXEL_PATTERN_BG + 1] = pattern_fg,
+	[GP_PIXEL_PATTERN_BG + 2] = pattern_fg,
+	[GP_PIXEL_PATTERN_BG + 3] = pattern_fg,
 };
+
+int gp_pixel_pattern_resolve(const gp_pixmap *pixmap, gp_pixel *pixel,
+                             gp_coord x, gp_coord y)
+{
+	gp_pixel p = *pixel;
+	unsigned int y_mod = y % GP_PIXEL_PATTERN_H;
+	uint8_t bit = 8 >> ((pixmap->offset + x) % GP_PIXEL_PATTERN_W);
+	const uint8_t *color = gp_pixel_pattern_lookup_table_get(gp_pixel_pattern_get(p));
+	const uint8_t *alpha = gp_pixel_pattern_lookup_table_get(gp_pixel_pattern_alpha_get(p));
+	gp_pixel amask = gp_pixel_alpha_mask(pixmap->pixel_type);
+	gp_pixel fg = gp_pixel_pattern_fg_get(p);
+	gp_pixel bg = gp_pixel_pattern_bg_get(p);
+	gp_pixel px;
+
+	px = ((color[y_mod] & bit) ? fg : bg) & ~amask;
+	px |= ((alpha[y_mod] & bit) ? fg : bg) & amask;
+
+	/* Fully transparent pixels are skipped, as rows and columns do */
+	if (amask && !(px & amask))
+		return 1;
+
+	*pixel = px;
+
+	return 0;
+}
 
 enum gp_pixel_pattern gp_pixel_pattern_by_shade(uint8_t density)
 {
