@@ -206,6 +206,22 @@ static inline gp_pixel gp_getpixel_raw_{{ ps.suffix }}(const gp_pixmap *c, gp_co
 @     end
 }
 
+@     if ps.size <= 4:
+/**
+ * @brief gp_putpixel for {{ ps.suffix }} that writes the pixel value as it is.
+ *
+ * Pattern pixels are not resolved, this is for drawing functions that check
+ * for a pattern once rather than for each pixel.
+ *
+ * @warning The x and y must be inside of the pixmap!
+ *
+ * @param c A pixmap.
+ * @param x A x coordinate.
+ * @param y A y coordinate.
+ * @param p A pixel value to be written into the buffer, not a pattern.
+ */
+static inline void gp_putpixel_solid_raw_{{ ps.suffix }}(gp_pixmap *c, gp_coord x, gp_coord y, gp_pixel p)
+@     else:
 /**
  * @brief gp_putpixel for {{ ps.suffix }}
  *
@@ -217,6 +233,7 @@ static inline gp_pixel gp_getpixel_raw_{{ ps.suffix }}(const gp_pixmap *c, gp_co
  * @param p A pixel value to be written into the buffer.
  */
 static inline void gp_putpixel_raw_{{ ps.suffix }}(gp_pixmap *c, gp_coord x, gp_coord y, gp_pixel p)
+@     end
 {
 @     if ps.size == 32:
 	/*
@@ -234,14 +251,6 @@ static inline void gp_putpixel_raw_{{ ps.suffix }}(gp_pixmap *c, gp_coord x, gp_
 	 */
 	GP_SET_BYTES1(GP_PIXEL_ADDR_{{ ps.suffix }}(c, x, y), p);
 @     elif ps.size == 1 or ps.size == 2 or ps.size == 4:
-	/*
-	 * Pattern pixels exist only up to four bits per pixel, the pattern
-	 * picks a color for this particular pixel.
-	 */
-	if (GP_UNLIKELY(gp_pixel_is_pattern(p)) &&
-	    gp_pixel_pattern_resolve(c, &p, x, y))
-		return;
-
 	/*
 	 * Whole pixel is stored one byte
 	 *
@@ -296,6 +305,59 @@ static inline void gp_putpixel_raw_{{ ps.suffix }}(gp_pixmap *c, gp_coord x, gp_
 @     end
 }
 
+@     if ps.size <= 4:
+/**
+ * @brief gp_putpixel for {{ ps.suffix }}
+ *
+ * @warning The x and y must be inside of the pixmap!
+ *
+ * @param c A pixmap.
+ * @param x A x coordinate.
+ * @param y A y coordinate.
+ * @param p A pixel value to be written into the buffer.
+ */
+static inline void gp_putpixel_raw_{{ ps.suffix }}(gp_pixmap *c, gp_coord x, gp_coord y, gp_pixel p)
+{
+	/*
+	 * Pattern pixels exist only up to four bits per pixel, the pattern
+	 * picks a color for this particular pixel.
+	 */
+	if (GP_UNLIKELY(gp_pixel_is_pattern(p)) &&
+	    gp_pixel_pattern_resolve(c, &p, x, y))
+		return;
+
+	gp_putpixel_solid_raw_{{ ps.suffix }}(c, x, y, p);
+}
+@     end
+
+@     if ps.size <= 4:
+/**
+ * @brief gp_putpixel for {{ ps.suffix }} that writes a pattern resolved by
+ *        gp_pixel_pattern_tile_init().
+ *
+ * This is for drawing functions that write the same pattern pixel by pixel,
+ * the pattern is resolved once rather than for each pixel.
+ *
+ * @warning The x and y must be inside of the pixmap!
+ *
+ * @param c A pixmap.
+ * @param x A x coordinate.
+ * @param y A y coordinate.
+ * @param tile A pattern resolved for the pixmap.
+ */
+static inline void gp_putpixel_pattern_raw_{{ ps.suffix }}(gp_pixmap *c, gp_coord x, gp_coord y,
+                                                     const gp_pixel_pattern_tile *tile)
+{
+	unsigned int col = (unsigned int)(c->offset + x) % GP_PIXEL_PATTERN_W;
+	unsigned int row = (unsigned int)y % GP_PIXEL_PATTERN_H;
+
+	if (tile->skip[row][col])
+		return;
+
+	gp_putpixel_solid_raw_{{ ps.suffix }}(c, x, y, tile->pixels[row][col]);
+}
+
+@     end
 static inline void gp_putpixel_raw_clipped_{{ ps.suffix }}(gp_pixmap *c, gp_coord x, gp_coord y, gp_pixel p)
 {
 	if (GP_PIXEL_IS_CLIPPED(c, x, y))

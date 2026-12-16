@@ -31,9 +31,20 @@
  */
 
 @ for ps in pixelpacks:
-static void perp_dy_{{ ps.suffix }}(gp_pixmap *pixmap, int x0, int y0,
+@     for pat in ([False, True] if ps.size <= 4 else [False]):
+@         var = '_pattern' if pat else ''
+@         if pat:
+@             put = 'gp_putpixel_pattern_raw'
+@         elif ps.size <= 4:
+@             put = 'gp_putpixel_solid_raw'
+@         else:
+@             put = 'gp_putpixel_raw'
+@         end
+@         val = 'tile' if pat else 'pixval'
+@         vtype = 'const gp_pixel_pattern_tile *tile' if pat else 'gp_pixel pixval'
+static void perp_dy{{ var }}_{{ ps.suffix }}(gp_pixmap *pixmap, int x0, int y0,
                   int dx, int dy, int errinit, int width, int winit,
-		  int xstep, int ystep, gp_pixel pixval)
+		  int xstep, int ystep, {{ vtype }})
 {
 	int l, err, x, y;
 	int threshold = dy - 2 * dx;
@@ -47,7 +58,7 @@ static void perp_dy_{{ ps.suffix }}(gp_pixmap *pixmap, int x0, int y0,
 		if (GP_PIXEL_IS_CLIPPED(pixmap, x, y))
 			break;
 
-		gp_putpixel_raw_{{ ps.suffix }}(pixmap, x, y, pixval);
+		{{ put }}_{{ ps.suffix }}(pixmap, x, y, {{ val }});
 		if (err > threshold) {
 			y-=ystep;
 			err -= 2*dy;
@@ -67,7 +78,7 @@ static void perp_dy_{{ ps.suffix }}(gp_pixmap *pixmap, int x0, int y0,
 		if (GP_PIXEL_IS_CLIPPED(pixmap, x, y))
 			break;
 
-		gp_putpixel_raw_{{ ps.suffix }}(pixmap, x, y, pixval);
+		{{ put }}_{{ ps.suffix }}(pixmap, x, y, {{ val }});
 		if (err > threshold) {
 			y+=ystep;
 			err -= 2*dy;
@@ -79,9 +90,9 @@ static void perp_dy_{{ ps.suffix }}(gp_pixmap *pixmap, int x0, int y0,
 	}
 }
 
-static void line_dy_{{ ps.suffix }}(gp_pixmap *pixmap, int x0, int y0,
+static void line_dy{{ var }}_{{ ps.suffix }}(gp_pixmap *pixmap, int x0, int y0,
                                     int x1, int y1, gp_size r,
-                                    gp_pixel pixval)
+                                    {{ vtype }})
 {
 	if (y0 > y1) {
 		GP_SWAP(y0, y1);
@@ -101,15 +112,15 @@ static void line_dy_{{ ps.suffix }}(gp_pixmap *pixmap, int x0, int y0,
 	int xstep = (x0 < x1) ? 1 : -1;
 
 	for (y = 0; y <= (dy+1)/2; y++) {
-		perp_dy_{{ ps.suffix }}(pixmap, x0+x, y0+y, dx, dy, perr, width, err, xstep, 1, pixval);
-		perp_dy_{{ ps.suffix }}(pixmap, x1-x, y1-y, dx, dy, perr, width, err, -xstep, -1, pixval);
+		perp_dy{{ var }}_{{ ps.suffix }}(pixmap, x0+x, y0+y, dx, dy, perr, width, err, xstep, 1, {{ val }});
+		perp_dy{{ var }}_{{ ps.suffix }}(pixmap, x1-x, y1-y, dx, dy, perr, width, err, -xstep, -1, {{ val }});
 
 		if (err >= threshold) {
 			x += xstep;
 			err -= 2*dy;
 			if (perr > threshold) {
-				perp_dy_{{ ps.suffix }}(pixmap, x0+x, y0+y, dx, dy, perr - 2*dy + 2*dx, width, err, xstep, 1, pixval);
-				perp_dy_{{ ps.suffix }}(pixmap, x1-x, y1-y, dx, dy, perr - 2*dy + 2*dx, width, err, -xstep, -1, pixval);
+				perp_dy{{ var }}_{{ ps.suffix }}(pixmap, x0+x, y0+y, dx, dy, perr - 2*dy + 2*dx, width, err, xstep, 1, {{ val }});
+				perp_dy{{ var }}_{{ ps.suffix }}(pixmap, x1-x, y1-y, dx, dy, perr - 2*dy + 2*dx, width, err, -xstep, -1, {{ val }});
 				perr -= 2*dy;
 			}
 			perr += 2*dx;
@@ -119,9 +130,9 @@ static void line_dy_{{ ps.suffix }}(gp_pixmap *pixmap, int x0, int y0,
 
 }
 
-static void perp_dx_{{ ps.suffix }}(gp_pixmap *pixmap, int x0, int y0,
+static void perp_dx{{ var }}_{{ ps.suffix }}(gp_pixmap *pixmap, int x0, int y0,
                   int dx, int dy, int errinit, int width, int winit,
-		  int xstep, int ystep, gp_pixel pixval)
+		  int xstep, int ystep, {{ vtype }})
 {
 	int l, err, x, y;
 	int threshold = dx - 2 * dy;
@@ -135,7 +146,7 @@ static void perp_dx_{{ ps.suffix }}(gp_pixmap *pixmap, int x0, int y0,
 		if (GP_PIXEL_IS_CLIPPED(pixmap, x, y))
 			break;
 
-		gp_putpixel_raw_{{ ps.suffix }}(pixmap, x, y, pixval);
+		{{ put }}_{{ ps.suffix }}(pixmap, x, y, {{ val }});
 		if (err > threshold) {
 			x-=xstep;
 			err -= 2*dx;
@@ -155,7 +166,7 @@ static void perp_dx_{{ ps.suffix }}(gp_pixmap *pixmap, int x0, int y0,
 		if (GP_PIXEL_IS_CLIPPED(pixmap, x, y))
 			break;
 
-		gp_putpixel_raw_{{ ps.suffix }}(pixmap, x, y, pixval);
+		{{ put }}_{{ ps.suffix }}(pixmap, x, y, {{ val }});
 		if (err > threshold) {
 			x+=xstep;
 			err -= 2*dx;
@@ -167,9 +178,9 @@ static void perp_dx_{{ ps.suffix }}(gp_pixmap *pixmap, int x0, int y0,
 	}
 }
 
-static void line_dx_{{ ps.suffix }}(gp_pixmap *pixmap, int x0, int y0,
+static void line_dx{{ var }}_{{ ps.suffix }}(gp_pixmap *pixmap, int x0, int y0,
                                     int x1, int y1, gp_size r,
-                                    gp_pixel pixval)
+                                    {{ vtype }})
 {
 	if (x0 > x1) {
 		GP_SWAP(x0, x1);
@@ -189,15 +200,15 @@ static void line_dx_{{ ps.suffix }}(gp_pixmap *pixmap, int x0, int y0,
 	int ystep = (y0 < y1) ? 1 : -1;
 
 	for (x = 0; x <= (dx+1)/2; x++) {
-		perp_dx_{{ ps.suffix }}(pixmap, x0+x, y0+y, dx, dy, perr, width, err, 1, ystep, pixval);
-		perp_dx_{{ ps.suffix }}(pixmap, x1-x, y1-y, dx, dy, perr, width, err, -1, -ystep, pixval);
+		perp_dx{{ var }}_{{ ps.suffix }}(pixmap, x0+x, y0+y, dx, dy, perr, width, err, 1, ystep, {{ val }});
+		perp_dx{{ var }}_{{ ps.suffix }}(pixmap, x1-x, y1-y, dx, dy, perr, width, err, -1, -ystep, {{ val }});
 
 		if (err >= threshold) {
 			y += ystep;
 			err -= 2*dx;
 			if (perr > threshold) {
-				perp_dx_{{ ps.suffix }}(pixmap, x0+x, y0+y, dx, dy, perr - 2*dx + 2*dy, width, err, 1, ystep, pixval);
-				perp_dx_{{ ps.suffix }}(pixmap, x1-x, y1-y, dx, dy, perr - 2*dx + 2*dy, width, err, -1, -ystep, pixval);
+				perp_dx{{ var }}_{{ ps.suffix }}(pixmap, x0+x, y0+y, dx, dy, perr - 2*dx + 2*dy, width, err, 1, ystep, {{ val }});
+				perp_dx{{ var }}_{{ ps.suffix }}(pixmap, x1-x, y1-y, dx, dy, perr - 2*dx + 2*dy, width, err, -1, -ystep, {{ val }});
 				perr -= 2*dx;
 			}
 			perr += 2*dy;
@@ -205,6 +216,8 @@ static void line_dx_{{ ps.suffix }}(gp_pixmap *pixmap, int x0, int y0,
 		err += 2*dy;
 	}
 }
+
+@     end
 
 static void fill_rect_{{ ps.suffix }}(gp_pixmap *pixmap, int x0, int y0,
                                       int x1, int y1, gp_pixel pixval)
@@ -243,6 +256,21 @@ void gp_line_th_raw_{{ ps.suffix }}(gp_pixmap *pixmap, int x0, int y0,
 		return;
 	}
 
+@     if ps.size <= 4:
+	/* The pattern is resolved once for the line, solid colors are written as they are */
+	if (gp_pixel_is_pattern(pixval)) {
+		gp_pixel_pattern_tile tile;
+
+		gp_pixel_pattern_tile_init(&tile, pixmap, pixval);
+
+		if ((y1 - y0) / (x1 - x0))
+			line_dy_pattern_{{ ps.suffix }}(pixmap, x0, y0, x1, y1, r, &tile);
+		else
+			line_dx_pattern_{{ ps.suffix }}(pixmap, x0, y0, x1, y1, r, &tile);
+		return;
+	}
+
+@     end
 	if ((y1 - y0) / (x1 - x0))
 		line_dy_{{ ps.suffix }}(pixmap, x0, y0, x1, y1, r, pixval);
 	else

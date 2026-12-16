@@ -82,6 +82,25 @@ int gp_pixel_pattern_resolve(const gp_pixmap *pixmap, gp_pixel *pixel,
 	return 0;
 }
 
+void gp_pixel_pattern_tile_init(gp_pixel_pattern_tile *self,
+                                const gp_pixmap *pixmap, gp_pixel pixel)
+{
+	unsigned int row, col;
+
+	for (row = 0; row < GP_PIXEL_PATTERN_H; row++) {
+		for (col = 0; col < GP_PIXEL_PATTERN_W; col++) {
+			gp_pixel px = pixel;
+			int skip;
+
+			/* The x for which pixmap->offset + x is the column */
+			skip = gp_pixel_pattern_resolve(pixmap, &px, (gp_coord)col - pixmap->offset, row);
+
+			self->pixels[row][col] = skip ? 0 : px;
+			self->skip[row][col] = skip;
+		}
+	}
+}
+
 enum gp_pixel_pattern gp_pixel_pattern_by_shade(uint8_t density)
 {
 	if (density < 16)

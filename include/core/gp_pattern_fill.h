@@ -487,6 +487,42 @@ int gp_pixel_pattern_resolve(const gp_pixmap *pixmap, gp_pixel *pixel,
                              gp_coord x, gp_coord y);
 
 /**
+ * @brief A pattern resolved for a whole tile.
+ *
+ * A pattern pixel resolves to a different color depending on where in the
+ * tile the pixel is, but the colors are the same everywhere in the pixmap. A
+ * function that writes a pattern pixel by pixel, e.g. a line, resolves the
+ * whole tile once and then only looks the pixels up.
+ *
+ * Built by gp_pixel_pattern_tile_init(), written by gp_putpixel_pattern_raw_1BPP_DB()
+ * and friends.
+ */
+typedef struct gp_pixel_pattern_tile {
+	/**
+	 * @brief Colors for the rows and columns of the tile.
+	 *
+	 * Indexed by the y and the pixmap offset + x modulo the tile size.
+	 */
+	uint8_t pixels[GP_PIXEL_PATTERN_H][GP_PIXEL_PATTERN_W];
+	/**
+	 * @brief Non-zero for each fully transparent pixel, which is not drawn.
+	 *
+	 * Indexed the same as the pixels.
+	 */
+	uint8_t skip[GP_PIXEL_PATTERN_H][GP_PIXEL_PATTERN_W];
+} gp_pixel_pattern_tile;
+
+/**
+ * @brief Resolves a pattern pixel for the whole tile.
+ *
+ * @param self A tile to be initialized.
+ * @param pixmap A pixmap the pattern is drawn into, for its pixel type.
+ * @param pixel A pattern pixel, see gp_pixel_pattern().
+ */
+void gp_pixel_pattern_tile_init(gp_pixel_pattern_tile *self,
+                                const gp_pixmap *pixmap, gp_pixel pixel);
+
+/**
  * @brief Maps a foreground coverage to the nearest pattern.
  *
  * The steps are the background, 6.25%, 12.5%, 25%, 50%, 75%, 87.5%, 93.75%
