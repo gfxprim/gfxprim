@@ -335,12 +335,30 @@ typedef enum gp_font_ucode_block {
 	GP_UCODE_SUB_SUPER = 0x0040,
 	/** @brief Arrows 0x2190 - 0x21ff */
 	GP_UCODE_ARROWS = 0x0080,
-	/** @brief Box drawing 0x25xx */
+	/** @brief Box drawing 0x2500 - 0x257f */
 	GP_UCODE_BOX = 0x0100,
 	/** @brief Hiragan 0x3041 - 0x3096 */
 	GP_UCODE_HIRAGANA= 0x0200,
 	/** @brief Katakana 0x30a0 - 0x30aff */
 	GP_UCODE_KATAKANA = 0x0400,
+	/** @brief Geometric shapes 0x25a0 - 0x25ff */
+	GP_UCODE_GEOMETRIC = 0x0800,
+	/** @brief Miscellaneous symbols 0x2600 - 0x26ff */
+	GP_UCODE_MISC_SYMBOLS = 0x1000,
+	/** @brief Dingbats 0x2700 - 0x27bf */
+	GP_UCODE_DINGBATS = 0x2000,
+	/** @brief Enclosed alphanumeric supplement 0x1f100 - 0x1f1ff */
+	GP_UCODE_ENCLOSED_ALNUM = 0x4000,
+	/** @brief Miscellaneous symbols and pictographs 0x1f300 - 0x1f5ff */
+	GP_UCODE_PICTOGRAPHS = 0x8000,
+	/** @brief Emoticons 0x1f600 - 0x1f64f */
+	GP_UCODE_EMOTICONS = 0x10000,
+	/** @brief Ornamental dingbats 0x1f650 - 0x1f67f */
+	GP_UCODE_ORNAMENTAL_DINGBATS = 0x20000,
+	/** @brief Transport and map symbols 0x1f680 - 0x1f6ff */
+	GP_UCODE_TRANSPORT = 0x40000,
+	/** @brief Supplemental symbols and pictographs 0x1f900 - 0x1f9ff */
+	GP_UCODE_SUP_PICTOGRAPHS = 0x80000,
 } gp_font_ucode_block;
 
 /**

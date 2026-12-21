@@ -37,8 +37,17 @@ static struct codepage codepages[] = {
 	{.name = "Subscript and Superscript", .first = 0x2070, .last = 0x208e},
 	{.name = "Arrows", .first = 0x2190, .last = 0x21ff},
 	{.name = "Box", .first = 0x2500, .last = 0x257f},
+	{.name = "Geometric Shapes", .first = 0x25a0, .last = 0x25ff},
+	{.name = "Miscellaneous Symbols", .first = 0x2600, .last = 0x26ff},
+	{.name = "Dingbats", .first = 0x2700, .last = 0x27bf},
 	{.name = "Hiragana", .first = 0x3041, .last = 0x3096},
 	{.name = "Katakana", .first = 0x30a0, .last = 0x30ff},
+	{.name = "Enclosed Alphanumeric Supplement", .first = 0x1f100, .last = 0x1f1ff},
+	{.name = "Miscellaneous Symbols and Pictographs", .first = 0x1f300, .last = 0x1f5ff},
+	{.name = "Emoticons", .first = 0x1f600, .last = 0x1f64f},
+	{.name = "Ornamental Dingbats", .first = 0x1f650, .last = 0x1f67f},
+	{.name = "Transport and Map Symbols", .first = 0x1f680, .last = 0x1f6ff},
+	{.name = "Supplemental Symbols and Pictographs", .first = 0x1f900, .last = 0x1f9ff},
 };
 
 static unsigned int cur_codepage;

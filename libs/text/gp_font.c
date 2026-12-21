@@ -133,6 +133,24 @@ const char *gp_font_ucode_block_name(enum gp_font_ucode_block block)
 		return "Hiragana";
 	case GP_UCODE_KATAKANA:
 		return "Katakana";
+	case GP_UCODE_GEOMETRIC:
+		return "Geometric Shapes";
+	case GP_UCODE_MISC_SYMBOLS:
+		return "Miscellaneous Symbols";
+	case GP_UCODE_DINGBATS:
+		return "Dingbats";
+	case GP_UCODE_ENCLOSED_ALNUM:
+		return "Enclosed Alphanumeric Supplement";
+	case GP_UCODE_PICTOGRAPHS:
+		return "Miscellaneous Symbols and Pictographs";
+	case GP_UCODE_EMOTICONS:
+		return "Emoticons";
+	case GP_UCODE_ORNAMENTAL_DINGBATS:
+		return "Ornamental Dingbats";
+	case GP_UCODE_TRANSPORT:
+		return "Transport and Map Symbols";
+	case GP_UCODE_SUP_PICTOGRAPHS:
+		return "Supplemental Symbols and Pictographs";
 	}
 
 	return "???";
