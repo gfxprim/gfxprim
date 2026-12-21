@@ -361,6 +361,29 @@ static int test_line_edges(void)
 	return err ? TST_FAILED : TST_PASSED;
 }
 
+/*
+ * A line drawn into a pixmap shifted by a few pixels must draw the same
+ * pixels, i.e. the clipping must not change the line.
+ */
+static int test_line_shifted(void)
+{
+	static const gp_pixel_type types[] = {
+		GP_PIXEL_G1, GP_PIXEL_G8, GP_PIXEL_RGB888
+	};
+	unsigned int i;
+	int r, ret;
+
+	for (i = 0; i < GP_ARRAY_SIZE(types); i++) {
+		for (r = 1; r <= 6; r++) {
+			ret = check_shifted_lines(types[i], r);
+			if (ret != TST_PASSED)
+				return ret;
+		}
+	}
+
+	return TST_PASSED;
+}
+
 const struct tst_suite tst_suite = {
 	.suite_name = "Thick Line Testsuite",
 	.tests = {
@@ -414,6 +437,9 @@ const struct tst_suite tst_suite = {
 
 		{.name = "Short lines at the edges",
 		 .tst_fn = test_line_edges},
+
+		{.name = "Line in a shifted pixmap",
+		 .tst_fn = test_line_shifted},
 
 		{.name = NULL}
 	}

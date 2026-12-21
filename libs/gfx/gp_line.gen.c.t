@@ -15,105 +15,175 @@
 #include <gfx/gp_vline.h>
 #include <gfx/gp_hline.h>
 #include <gfx/gp_line.h>
-#include <gfx/gp_line_clip.h>
+#include "gp_line_clip.h"
 
 /*
  * The classical Bresenham line drawing algorithm.
  * Please see http://en.wikipedia.org/wiki/Bresenham%27s_line_algorithm
  * for a nice and understandable description.
+ *
+ * The line is drawn from both ends at once, which makes it symmetric. Lines
+ * that are not inside of the pixmap are not clipped, only the steps that draw
+ * into the pixmap are walked, see gp_line_clip.h, so that the pixels inside
+ * do not depend on the pixmap size.
  */
 
+/* A half of the line at a step */
+struct half {
+	int x, y, err;
+};
+
 @ for ps in pixelpacks:
-static void line_dy_{{ ps.suffix }}(gp_pixmap *pixmap, int x0, int y0, int x1, int y1, gp_pixel pixval)
+@     for ymaj in [0, 1]:
+@         ma = 'y' if ymaj else 'x'
+@         mi = 'x' if ymaj else 'y'
+/*
+ * Walks n steps of a half of the {{ ma }} major line, each step moves {{ ma }} by
+ * majs and {{ mi }} by mins whenever the error underflows.
+ */
+static inline __attribute__((always_inline))
+void walk_{{ ma }}_{{ ps.suffix }}(gp_pixmap *pixmap, struct half *h, int64_t n,
+                          int majs, int mins, int d, int m, gp_pixel pixval)
 {
-	if (y0 > y1) {
-		GP_SWAP(y0, y1);
-		GP_SWAP(x0, x1);
-	}
+	int x = h->x, y = h->y, err = h->err;
 
-	int deltay = y1 - y0;
-	int deltax = GP_ABS(x1 - x0);
+	while (n-- > 0) {
+		gp_putpixel_raw_{{ ps.suffix }}(pixmap, x, y, pixval);
 
-	int error = deltay / 2;
-
-	int x = 0, y;
-	int xstep = (x0 < x1) ? 1 : -1;
-
-	for (y = 0; y <= deltay/2; y++) {
-		gp_putpixel_raw_{{ ps.suffix }}(pixmap, x0+x, y0+y, pixval);
-		gp_putpixel_raw_{{ ps.suffix }}(pixmap, x1-x, y1-y, pixval);
-
-		error -= deltax;
-		if (error < 0) {
-			x += xstep;
-			error += deltay;
+		{{ ma }} += majs;
+		err -= m;
+		if (err < 0) {
+			{{ mi }} += mins;
+			err += d;
 		}
 	}
+
+	h->x = x; h->y = y; h->err = err;
 }
 
-static void line_dx_{{ ps.suffix }}(gp_pixmap *pixmap, int x0, int y0, int x1, int y1, gp_pixel pixval)
+/*
+ * Walks n steps of both halves at once, the half b moves the opposite way
+ * and has the same error term at the same step.
+ */
+static inline __attribute__((always_inline))
+void walk2_{{ ma }}_{{ ps.suffix }}(gp_pixmap *pixmap, struct half *a, struct half *b,
+                           int64_t n, int majs, int mins, int d, int m,
+                           gp_pixel pixval)
 {
-	if (x0 > x1) {
-		GP_SWAP(x0, x1);
-		GP_SWAP(y0, y1);
-	}
+	int ax = a->x, ay = a->y, bx = b->x, by = b->y, err = a->err;
 
-	int deltax = x1 - x0;
-	int deltay = GP_ABS(y1 - y0);
+	while (n-- > 0) {
+		gp_putpixel_raw_{{ ps.suffix }}(pixmap, ax, ay, pixval);
+		gp_putpixel_raw_{{ ps.suffix }}(pixmap, bx, by, pixval);
 
-	int error = deltax/2;
-
-	int y = 0, x;
-	int ystep = (y0 < y1) ? 1 : -1;
-
-	for (x = 0; x <= deltax/2; x++) {
-		gp_putpixel_raw_{{ ps.suffix }}(pixmap, x0+x, y0+y, pixval);
-		gp_putpixel_raw_{{ ps.suffix }}(pixmap, x1-x, y1-y, pixval);
-
-		error -= deltay;
-		if (error < 0) {
-			y += ystep;
-			error += deltax;
+		a{{ ma }} += majs;
+		b{{ ma }} -= majs;
+		err -= m;
+		if (err < 0) {
+			a{{ mi }} += mins;
+			b{{ mi }} -= mins;
+			err += d;
 		}
 	}
+
+	a->x = ax; a->y = ay; a->err = err;
+	b->x = bx; b->y = by; b->err = err;
 }
 
-void gp_line_raw_{{ ps.suffix }}(gp_pixmap *pixmap, int x0, int y0,
-	int x1, int y1, gp_pixel pixval)
+/* Returns zero if no step of the half from x0, y0 draws into the pixmap */
+static int half_{{ ma }}_{{ ps.suffix }}(gp_pixmap *pixmap, struct gp_line_clip *s,
+                         struct half *h, gp_coord x0, gp_coord y0,
+                         int majs, int mins, gp_coord d, gp_coord m)
 {
-	if (!gp_line_clip(&x0, &y0, &x1, &y1, pixmap->w - 1, pixmap->h - 1))
+	if (!gp_line_clip_thin(s, {{ ma }}0, majs, pixmap->{{ 'h' if ymaj else 'w' }} - 1,
+	                       {{ mi }}0, mins, pixmap->{{ 'w' if ymaj else 'h' }} - 1, d, m))
+		return 0;
+
+	h->{{ ma }} = {{ ma }}0 + majs * s->first;
+	h->{{ mi }} = {{ mi }}0 + mins * s->minor;
+	h->err = s->err;
+
+	return 1;
+}
+
+/*
+ * Draws the {{ ma }} major line from both ends, the {{ ma }}0 < {{ ma }}1, the steps where
+ * both halves are inside of the pixmap are walked at once.
+ */
+static void line_{{ ma }}_{{ ps.suffix }}(gp_pixmap *pixmap, gp_coord x0, gp_coord y0,
+                          gp_coord x1, gp_coord y1, int mins,
+                          gp_coord d, gp_coord m, gp_pixel pixval)
+{
+	struct gp_line_clip sa, sb;
+	struct half a = {}, b = {};
+	int ha = half_{{ ma }}_{{ ps.suffix }}(pixmap, &sa, &a, x0, y0, 1, mins, d, m);
+	int hb = half_{{ ma }}_{{ ps.suffix }}(pixmap, &sb, &b, x1, y1, -1, -mins, d, m);
+	int64_t lo = GP_MAX(sa.first, sb.first), hi = GP_MIN(sa.last, sb.last);
+
+	if (!ha || !hb || lo > hi) {
+		if (ha)
+			walk_{{ ma }}_{{ ps.suffix }}(pixmap, &a, sa.last - sa.first + 1, 1, mins, d, m, pixval);
+		if (hb)
+			walk_{{ ma }}_{{ ps.suffix }}(pixmap, &b, sb.last - sb.first + 1, -1, -mins, d, m, pixval);
 		return;
+	}
 
-	GP_ASSERT(x0 >= 0 && x0 <= (int) pixmap->w-1);
-	GP_ASSERT(x1 >= 0 && x1 <= (int) pixmap->w-1);
-	GP_ASSERT(y0 >= 0 && y0 <= (int) pixmap->h-1);
-	GP_ASSERT(y1 >= 0 && y1 <= (int) pixmap->h-1);
+	walk_{{ ma }}_{{ ps.suffix }}(pixmap, &a, lo - sa.first, 1, mins, d, m, pixval);
+	walk_{{ ma }}_{{ ps.suffix }}(pixmap, &b, lo - sb.first, -1, -mins, d, m, pixval);
+	walk2_{{ ma }}_{{ ps.suffix }}(pixmap, &a, &b, hi - lo + 1, 1, mins, d, m, pixval);
+	walk_{{ ma }}_{{ ps.suffix }}(pixmap, &a, sa.last - hi, 1, mins, d, m, pixval);
+	walk_{{ ma }}_{{ ps.suffix }}(pixmap, &b, sb.last - hi, -1, -mins, d, m, pixval);
+}
+
+@     end
+void gp_line_raw_{{ ps.suffix }}(gp_pixmap *pixmap, gp_coord x0, gp_coord y0,
+	gp_coord x1, gp_coord y1, gp_pixel pixval)
+{
+	gp_coord w = pixmap->w, h = pixmap->h;
+
+	if (!gp_line_clip_limit(&x0, &y0, &x1, &y1))
+		return;
 
 	/* special cases: vertical line, horizontal line, single point */
 	if (x0 == x1) {
-		if (y0 == y1) {
-			gp_putpixel_raw_clipped_{{ ps.suffix }}(pixmap,
-					x0, y0, pixval);
-			return;
-		}
 		if (y0 > y1)
 			GP_SWAP(y0, y1);
-		gp_vline_raw_{{ ps.suffix }}(pixmap, x0, y0, y1, pixval);
+
+		if (x0 < 0 || x0 >= w || y1 < 0 || y0 >= h)
+			return;
+
+		gp_vline_raw_{{ ps.suffix }}(pixmap, x0, GP_MAX(y0, 0), GP_MIN(y1, h - 1), pixval);
 		return;
 	}
 	if (y0 == y1) {
-		gp_hline_raw_{{ ps.suffix }}(pixmap, x0, x1, y0, pixval);
+		if (x0 > x1)
+			GP_SWAP(x0, x1);
+
+		if (y0 < 0 || y0 >= h || x1 < 0 || x0 >= w)
+			return;
+
+		gp_hline_raw_{{ ps.suffix }}(pixmap, GP_MAX(x0, 0), GP_MIN(x1, w - 1), y0, pixval);
 		return;
 	}
 
-	/*
-	 * Which axis is longer? Swap the coordinates if necessary so
-	 * that the X axis is always the longer one and Y is shorter.
-	 */
-	if ((y1 - y0) / (x1 - x0))
-		line_dy_{{ ps.suffix }}(pixmap, x0, y0, x1, y1, pixval);
-	else
-		line_dx_{{ ps.suffix }}(pixmap, x0, y0, x1, y1, pixval);
+	/* Which axis is longer? */
+	if ((y1 - y0) / (x1 - x0)) {
+		if (y0 > y1) {
+			GP_SWAP(y0, y1);
+			GP_SWAP(x0, x1);
+		}
+
+		line_y_{{ ps.suffix }}(pixmap, x0, y0, x1, y1, x0 < x1 ? 1 : -1,
+		                       y1 - y0, GP_ABS(x1 - x0), pixval);
+	} else {
+		if (x0 > x1) {
+			GP_SWAP(x0, x1);
+			GP_SWAP(y0, y1);
+		}
+
+		line_x_{{ ps.suffix }}(pixmap, x0, y0, x1, y1, y0 < y1 ? 1 : -1,
+		                       x1 - x0, GP_ABS(y1 - y0), pixval);
+	}
 }
 
 @ end

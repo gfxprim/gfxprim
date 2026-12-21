@@ -241,7 +241,6 @@ gp_keymap_json_load
 gp_keymap_load
 gp_lin10_to_srgb8_tbl
 gp_line
-gp_line_clip
 gp_line_raw
 gp_line_raw_16BPP
 gp_line_raw_18BPP_DB

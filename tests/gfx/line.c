@@ -404,6 +404,27 @@ static struct testcase line_0_0_4_8 = {
 };
 
 
+/*
+ * A line drawn into a pixmap shifted by a few pixels must draw the same
+ * pixels, i.e. the clipping must not change the line.
+ */
+static int test_line_shifted(void)
+{
+	static const gp_pixel_type types[] = {
+		GP_PIXEL_G1, GP_PIXEL_G8, GP_PIXEL_RGB888
+	};
+	unsigned int i;
+	int ret;
+
+	for (i = 0; i < GP_ARRAY_SIZE(types); i++) {
+		ret = check_shifted_lines(types[i], -1);
+		if (ret != TST_PASSED)
+			return ret;
+	}
+
+	return TST_PASSED;
+}
+
 const struct tst_suite tst_suite = {
 	.suite_name = "Line Testsuite",
 	.tests = {
@@ -483,6 +504,9 @@ const struct tst_suite tst_suite = {
 		 .tst_fn = test_line,
 		 .data = &testcase_line_large_xy,
 		 .timeout = 1},
+
+		{.name = "Line in a shifted pixmap",
+		 .tst_fn = test_line_shifted},
 
 		{.name = NULL}
 	}

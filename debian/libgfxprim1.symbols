@@ -324,7 +324,6 @@ libgfxprim.so.1 libgfxprim1 #MINVER#
  gp_line@Base 1.0.0-1
  gp_line_aa@Base 1.0.0-1
  gp_line_aa_raw@Base 1.0.0-1
- gp_line_clip@Base 1.0.0-1
  gp_line_raw@Base 1.0.0-1
  gp_line_raw_16BPP@Base 1.0.0-1
  gp_line_raw_18BPP_LE@Base 1.0.0-1
