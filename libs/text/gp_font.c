@@ -63,6 +63,8 @@ static gp_glyph *get_fallback(const gp_font_face *font, uint32_t ch)
 	return NULL;
 }
 
+gp_glyph *gp_no_glyph = &(gp_glyph){};
+
 gp_glyph *gp_glyph_get(const gp_font_face *font, uint32_t ch)
 {
 	gp_glyph *glyph = glyph_get(font, ch);
@@ -75,6 +77,9 @@ gp_glyph *gp_glyph_get(const gp_font_face *font, uint32_t ch)
 
 	if (!glyph)
 		glyph = glyph_get(font, '?');
+
+	if (!glyph)
+		return gp_no_glyph;
 
 	return glyph;
 }

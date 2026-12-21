@@ -314,8 +314,9 @@ struct gp_font_face {
 /**
  * @brief Unicode block ids.
  *
- * All fonts must include LATIN_BASIC and it has to be the first table
- * in the font.
+ * All fonts must include the LATIN_BASIC table and it has to be the first
+ * table in the font. The table may be empty, e.g. in a symbol font, then the
+ * LATIN_BASIC flag is not set.
  */
 typedef enum gp_font_ucode_block {
 	/** @brief ASCII block 0x20 - 0x7f */
@@ -649,12 +650,25 @@ static inline const char *gp_font_family_name(const gp_font_face *font)
 const char *gp_font_style_name(gp_font_style style);
 
 /**
+ * @brief Special no glyph found value.
+ *
+ * Returned when lookup fails, has all metrics set to zero. Which means that
+ * this pointer is safe to be passed to drawing functions but does not render
+ * anything.
+ */
+extern gp_glyph *gp_no_glyph;
+
+/**
  * @brief Looks up a glyph in a font.
+ *
+ * If the glyph is not in the font a fallback glyph is returned, then the '?'
+ * and if the font does not have it either an empty glyph with zero size and
+ * advance.
  *
  * @param font A font face.
  * @param ch An unicode glyph.
  *
- * @return A glyph structure.
+ * @return A glyph structure, gp_no_glyph if lookup and fallback fails.
  */
 gp_glyph *gp_glyph_get(const gp_font_face *font, uint32_t ch);
 
