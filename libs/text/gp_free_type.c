@@ -302,7 +302,7 @@ gp_font_face *gp_font_face_load(const char *path, uint32_t width, uint32_t heigh
 	font->priv = priv;
 	font->ops = &font_freetype_ops;
 
-	font->glyphs[0].offsets = malloc(sizeof(gp_glyph_offset) * (0x7f-0x20));
+	font->glyphs[0].offsets = malloc(sizeof(gp_glyph_offset) * 0x60);
 	if (!font->glyphs[0].offsets) {
 		GP_DEBUG(1, "Malloc failed :(");
 		goto err3;
@@ -350,6 +350,8 @@ gp_font_face *gp_font_face_load(const char *path, uint32_t width, uint32_t heigh
 		glyph_table_size += sizeof(gp_glyph) +
 		                    bitmap->rows * bitmap->pitch;
 	}
+
+	font->glyphs[0].offsets[0x7f - 0x20] = GP_NOGLYPH;
 
 	GP_DEBUG(2, "Glyph table size %u bytes", glyph_table_size);
 
