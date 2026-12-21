@@ -483,12 +483,12 @@ uint32_t gp_utf_fallback(uint32_t ch)
 	case 0x21d5: /* double up down arrow */
 		return '|';
 
-	/* right arrow */
-	case 0x2792:
+	/* heavy wide-headed rightwards arrow */
+	case 0x2794:
 		return '-';
 	/* utf dingbat right arrow used by mpv osd info */
 	case 0x279c:
-		return 0x2792;
+		return 0x2794;
 
 	/* Misc math symbols */
 	case 0x27e8: /* Left angle bracket */
