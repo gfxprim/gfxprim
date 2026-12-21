@@ -86,14 +86,14 @@
    {"type": "label", "text": "CUT"},
    {"type": "label", "text": "COPY"},
    {"type": "label", "text": "PASTE"},
-   null,
+   {"type": "label", "text": "COLOR_INVERT"},
 
    {"type": "button","btype": "mirror_h", "align": "fill"},
    {"type": "button", "btype": "mirror_v", "align": "fill"},
    {"type": "button", "btype": "cut", "align": "fill"},
    {"type": "button", "btype": "copy", "align": "fill"},
    {"type": "button", "btype": "paste", "align": "fill"},
-   null
+   {"type": "button", "btype": "color_invert", "align": "fill"}
   ]
  }
 }

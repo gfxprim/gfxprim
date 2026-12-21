@@ -79,7 +79,7 @@
    {"type": "stock", "stock": "star"},
    {"type": "stock", "stock": "on"},
    {"type": "stock", "stock": "off"},
-   null,
+   {"type": "stock", "stock": "color_invert"},
 
    {"type": "label", "text": "STOCK_SAVE", "halign": "left"},
    {"type": "label", "text": "STOCK_FILE", "halign": "left"},
@@ -90,7 +90,7 @@
    {"type": "label", "text": "STOCK_STAR", "halign": "left"},
    {"type": "label", "text": "STOCK_ON", "halign": "left"},
    {"type": "label", "text": "STOCK_OFF", "halign": "left"},
-   null,
+   {"type": "label", "text": "STOCK_COLOR_INVERT", "halign": "left"},
 
    {"type": "stock", "stock": "arrow_up"},
    {"type": "stock", "stock": "arrow_down"},

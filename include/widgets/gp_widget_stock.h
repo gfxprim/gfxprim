@@ -146,6 +146,9 @@ typedef enum gp_widget_stock_type {
 	/** @brief Paste. */
 	GP_WIDGET_STOCK_PASTE,
 
+	/** @brief Invert colors. */
+	GP_WIDGET_STOCK_COLOR_INVERT,
+
 	GP_WIDGET_STOCK_TYPE_MAX,
 	/** @brief Invalid stock type, used by a gp_widget_stock_by_name(). */
 	GP_WIDGET_STOCK_TYPE_INVALID = GP_WIDGET_STOCK_TYPE_MAX,

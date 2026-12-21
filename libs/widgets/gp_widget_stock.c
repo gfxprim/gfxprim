@@ -1336,6 +1336,28 @@ static void render_stock_cut_copy_paste(gp_pixmap *pix,
 	gp_fill_rect_xyxy(pix, xe, ye-h23/3, xe - w23, ye - h23 + h23/3, ctx->fg_color);
 }
 
+static void render_stock_color_invert(gp_pixmap *pix,
+                                      gp_coord x, gp_coord y,
+                                      gp_size w, gp_size h, gp_pixel bg_col,
+                                      enum gp_widget_stock_type type,
+                                      const gp_widget_render_ctx *ctx)
+{
+	gp_size th = 2*stock_line_thickness(w, h) + 1;
+	gp_size pw = w/8;
+	gp_size ph = h/8;
+	gp_coord xs = x + pw;
+	gp_coord ys = y + ph;
+	gp_coord xe = x + w - 1 - pw;
+	gp_coord ye = y + h - 1 - ph;
+
+	gp_pixel line_color = stock_line_color(type, ctx);
+
+	gp_fill_rect_xywh(pix, x, y, w, h, bg_col);
+
+	gp_fill_rect_xyxy(pix, xs, ys, xe, ye, line_color);
+	gp_fill_rect_xyxy(pix, xs+th, ys+th, x + w/2 - 1, ye-th, ctx->fg_color);
+}
+
 static void widget_stock_render(gp_pixmap *pix, enum gp_widget_stock_type type,
                                 gp_coord x, gp_coord y, gp_size w, gp_size h,
                                 gp_pixel bg_col, const gp_widget_render_ctx *ctx)
@@ -1449,6 +1471,9 @@ static void widget_stock_render(gp_pixmap *pix, enum gp_widget_stock_type type,
 	case GP_WIDGET_STOCK_COPY:
 	case GP_WIDGET_STOCK_PASTE:
 		render_stock_cut_copy_paste(pix, x, y, w, h, bg_col, type, ctx);
+	break;
+	case GP_WIDGET_STOCK_COLOR_INVERT:
+		render_stock_color_invert(pix, x, y, w, h, bg_col, type, ctx);
 	break;
 	default:
 	break;
@@ -1567,6 +1592,8 @@ static struct stock_types {
 	{"cut", GP_WIDGET_STOCK_CUT},
 	{"copy", GP_WIDGET_STOCK_COPY},
 	{"paste", GP_WIDGET_STOCK_PASTE},
+
+	{"color_invert", GP_WIDGET_STOCK_COLOR_INVERT},
 };
 
 gp_widget_stock_type gp_widget_stock_type_by_name(const char *name)

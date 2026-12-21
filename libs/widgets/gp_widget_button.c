@@ -361,6 +361,10 @@ static void render(gp_widget *self, const gp_offset *offset,
 		gp_widget_stock_render(ctx->buf, GP_WIDGET_STOCK_PASTE,
 		                       sx, sy, sw, sh, bg_color, ctx);
 	break;
+	case GP_BUTTON_COLOR_INVERT:
+		gp_widget_stock_render(ctx->buf, GP_WIDGET_STOCK_COLOR_INVERT | type,
+		                       sx, sy, sw, sh, bg_color, ctx);
+	break;
 	}
 
 	if (b->set)
@@ -474,6 +478,7 @@ static struct btn_type_names {
 	{"cut", GP_BUTTON_CUT | GP_BUTTON_TEXT_RIGHT},
 	{"copy", GP_BUTTON_COPY | GP_BUTTON_TEXT_RIGHT},
 	{"paste", GP_BUTTON_PASTE | GP_BUTTON_TEXT_RIGHT},
+	{"color_invert", GP_BUTTON_COLOR_INVERT | GP_BUTTON_TEXT_RIGHT},
 };
 
 static enum gp_widget_button_type type_from_str(const char *string)

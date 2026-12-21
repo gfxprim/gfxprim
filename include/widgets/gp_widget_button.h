@@ -146,6 +146,9 @@ enum gp_widget_button_type {
 	/** @brief Paste operation. */
 	GP_BUTTON_PASTE,
 
+	/** @brief Invert colors. */
+	GP_BUTTON_COLOR_INVERT,
+
 	GP_BUTTON_TYPE_MASK = 0x7fff,
 	GP_BUTTON_ALIGN_MASK = 0x8000,
 	GP_BUTTON_TEXT_LEFT = 0x8000,
