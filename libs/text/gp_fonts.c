@@ -20,6 +20,7 @@ extern const gp_font_family font_family_haxor_narrow_18;
 extern const gp_font_family font_family_c64;
 extern const gp_font_family font_family_haxor_tiny;
 extern const gp_font_family font_family_square;
+extern const gp_font_family font_family_haxor_symbols_13;
 
 static const gp_font_family *const font_families[] = {
 	&font_family_gfxprim,
@@ -34,6 +35,7 @@ static const gp_font_family *const font_families[] = {
 	&font_family_c64,
 	&font_family_haxor_tiny,
 	&font_family_square,
+	&font_family_haxor_symbols_13,
 };
 
 const gp_font_family *gp_font_family_default = &font_family_gfxprim;

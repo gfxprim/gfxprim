@@ -30,3 +30,4 @@ fonts:
 	ARROWS=1 BOX=1 SUBSUPER=1 PUNCTUATION=1 HIRAGANA=1 KATAKANA=1 GREEK=1 CYRILIC=1 EM=22 ./bdf2c.pl $(FONTS_DIR)/HaxorNarrow-18-utf.bdf haxor_narrow_18 haxor-narrow-18 18 > gp_font_haxor_narrow_18.c && \
 	ARROWS=1 BOX=1 SUBSUPER=1 PUNCTUATION=1 CYRILIC=1 EM=16 ./bdf2c.pl $(FONTS_DIR)/HaxorSquare-8x8-utf.bdf square square > gp_haxor_square_8x8.c
 	gpforge-cli c $(FONTS_DIR)/gfxprim-11/ gfxprim gfxprim > gp_font_gfxprim.c
+	gpforge-cli c -n $(FONTS_DIR)/HaxorSymbols-13/ haxor_symbols_13 haxor-symbols-13 > gp_font_haxor_symbols_13.c
