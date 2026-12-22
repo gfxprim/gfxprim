@@ -15,19 +15,28 @@ gp_free_type.dep: CFLAGS+=$(FREETYPE_CFLAGS)
 gp_free_type.o: CFLAGS+=$(FREETYPE_CFLAGS)
 endif
 
-FONTS_DIR="../../../fonts/"
+FONTS_DIR=../../../fonts
+GPFORGE_CLI?=gpforge-cli
+
+# The fonts directory in the fonts repository and the font id
+FONTS=c64:c64 \
+      HaxorMedium-11:haxor_medium_11 \
+      HaxorMedium-13:haxor_medium_13 \
+      HaxorMedium-14:haxor_medium_14 \
+      HaxorMedium-15:haxor_medium_15 \
+      HaxorNarrow-17:haxor_narrow_17 \
+      HaxorNarrow-18:haxor_narrow_18 \
+      HaxorNarrow-19:haxor_narrow_19 \
+      HaxorNarrow-23:haxor_narrow_23 \
+      HaxorSquare-9:haxor_square_9 \
+      HaxorTiny-6:haxor_tiny_6 \
+      HaxorTiny-7:haxor_tiny_7
 
 fonts:
-	export LICENSE="SPDX-License-Identifier: LGPL-2.1-or-later" && \
-	ARROWS=1 BOX=1 SUBSUPER=1 PUNCTUATION=1 GREEK=1 CYRILIC=1 EM=12 ./bdf2c.pl $(FONTS_DIR)/HaxorTiny-utf.bdf haxor_tiny haxor-tiny 5 > gp_font_haxor_tiny.c && \
-	ARROWS=1 BOX=1 SUBSUPER=1 PUNCTUATION=1 KATAKANA=1 HIRAGANA=1 GREEK=1 CYRILIC=1 EM=12 ./bdf2c.pl $(FONTS_DIR)/HaxorMedium-10-utf.bdf haxor_medium_10 haxor-medium-10 9 > gp_haxor_medium_10.c && \
-	ARROWS=1 BOX=1 SUBSUPER=1 PUNCTUATION=1 GREEK=1 CYRILIC=1 EM=14 ./bdf2c.pl $(FONTS_DIR)/HaxorMedium-11-utf.bdf haxor_medium_11 haxor-medium-11 10 > gp_haxor_medium_11.c && \
-	ARROWS=1 BOX=1 SUBSUPER=1 PUNCTUATION=1 GREEK=1 CYRILIC=1 EM=16 ./bdf2c.pl $(FONTS_DIR)/HaxorMedium-12-utf.bdf haxor_medium_12 haxor-medium-12 11 > gp_haxor_medium_12.c && \
-	GREEK=1 CYRILIC=1 EM=18 ./bdf2c.pl $(FONTS_DIR)/HaxorMedium-13-utf.bdf haxor_medium_13 haxor-medium-13 12 > gp_haxor_medium_13.c && \
-	ARROWS=1 BOX=1 SUBSUPER=1 PUNCTUATION=1 HIRAGANA=1 KATAKANA=1 GREEK=1 CYRILIC=1 EM=16 ./bdf2c.pl $(FONTS_DIR)/HaxorNarrow-15-utf.bdf haxor_narrow_15 haxor-narrow-15 14 > gp_haxor_narrow_15.c && \
-	ARROWS=1 BOX=1 SUBSUPER=1 PUNCTUATION=1 GREEK=1 CYRILIC=1 EM=18 ./bdf2c.pl $(FONTS_DIR)/HaxorNarrow-16-utf.bdf haxor_narrow_16 haxor-narrow-16 15 > gp_haxor_narrow_16.c && \
-	ARROWS=1 BOX=1 SUBSUPER=1 PUNCTUATION=1 GREEK=1 CYRILIC=1 EM=20 ./bdf2c.pl $(FONTS_DIR)/HaxorNarrow-17-utf.bdf haxor_narrow_17 haxor-narrow-17 16 > gp_haxor_narrow_17.c && \
-	ARROWS=1 BOX=1 SUBSUPER=1 PUNCTUATION=1 HIRAGANA=1 KATAKANA=1 GREEK=1 CYRILIC=1 EM=22 ./bdf2c.pl $(FONTS_DIR)/HaxorNarrow-18-utf.bdf haxor_narrow_18 haxor-narrow-18 18 > gp_font_haxor_narrow_18.c && \
-	ARROWS=1 BOX=1 SUBSUPER=1 PUNCTUATION=1 CYRILIC=1 EM=16 ./bdf2c.pl $(FONTS_DIR)/HaxorSquare-8x8-utf.bdf square square > gp_haxor_square_8x8.c
-	gpforge-cli c $(FONTS_DIR)/gfxprim-11/ gfxprim gfxprim > gp_font_gfxprim.c
-	gpforge-cli c -n $(FONTS_DIR)/HaxorSymbols-13/ haxor_symbols_13 haxor-symbols-13 > gp_font_haxor_symbols_13.c
+	for font in $(FONTS); do \
+		id=$${font#*:}; \
+		$(GPFORGE_CLI) c $(FONTS_DIR)/$${font%%:*} $$id $$(echo $$id | tr _ -) > gp_font_$$id.c || exit 1; \
+	done
+	$(GPFORGE_CLI) c $(FONTS_DIR)/gfxprim-11 gfxprim gfxprim | \
+		sed 's/^static struct gp_font_face font = /struct gp_font_face gp_default_font = /; s/^\t\t&font,$$/\t\t\&gp_default_font,/' > gp_font_gfxprim.c
+	$(GPFORGE_CLI) c -n $(FONTS_DIR)/HaxorSymbols-13 haxor_symbols_13 haxor-symbols-13 > gp_font_haxor_symbols_13.c

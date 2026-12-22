@@ -9,32 +9,34 @@
 #include <text/gp_fonts.h>
 
 extern const gp_font_family font_family_gfxprim;
-extern const gp_font_family font_family_haxor_medium_10;
 extern const gp_font_family font_family_haxor_medium_11;
-extern const gp_font_family font_family_haxor_medium_12;
 extern const gp_font_family font_family_haxor_medium_13;
-extern const gp_font_family font_family_haxor_narrow_15;
-extern const gp_font_family font_family_haxor_narrow_16;
+extern const gp_font_family font_family_haxor_medium_14;
+extern const gp_font_family font_family_haxor_medium_15;
 extern const gp_font_family font_family_haxor_narrow_17;
 extern const gp_font_family font_family_haxor_narrow_18;
+extern const gp_font_family font_family_haxor_narrow_19;
+extern const gp_font_family font_family_haxor_narrow_23;
 extern const gp_font_family font_family_c64;
-extern const gp_font_family font_family_haxor_tiny;
-extern const gp_font_family font_family_square;
+extern const gp_font_family font_family_haxor_tiny_6;
+extern const gp_font_family font_family_haxor_tiny_7;
+extern const gp_font_family font_family_haxor_square_9;
 extern const gp_font_family font_family_haxor_symbols_13;
 
 static const gp_font_family *const font_families[] = {
 	&font_family_gfxprim,
-	&font_family_haxor_medium_10,
 	&font_family_haxor_medium_11,
-	&font_family_haxor_medium_12,
 	&font_family_haxor_medium_13,
-	&font_family_haxor_narrow_15,
-	&font_family_haxor_narrow_16,
+	&font_family_haxor_medium_14,
+	&font_family_haxor_medium_15,
 	&font_family_haxor_narrow_17,
 	&font_family_haxor_narrow_18,
+	&font_family_haxor_narrow_19,
+	&font_family_haxor_narrow_23,
 	&font_family_c64,
-	&font_family_haxor_tiny,
-	&font_family_square,
+	&font_family_haxor_tiny_6,
+	&font_family_haxor_tiny_7,
+	&font_family_haxor_square_9,
 	&font_family_haxor_symbols_13,
 };
 

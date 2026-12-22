@@ -23,7 +23,7 @@ static void redraw(gp_backend *self)
 		.pixel_yspace = 1,
 	};
 
-	font.font = gp_font_face_lookup("haxor-narrow-15", GP_FONT_REGULAR | GP_FONT_FALLBACK);
+	font.font = gp_font_face_lookup("haxor-narrow-17", GP_FONT_REGULAR | GP_FONT_FALLBACK);
 
 	black_pixel = gp_rgb_to_pixmap_pixel(0x00, 0x00, 0x00, pixmap);
 	white_pixel = gp_rgb_to_pixmap_pixel(0xff, 0xff, 0xff, pixmap);
