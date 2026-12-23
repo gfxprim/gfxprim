@@ -212,7 +212,7 @@ int load_font_face(gp_text_style *style, const char *path, unsigned int height,
 
 static int set_font(struct cfg_opt *self, unsigned int lineno)
 {
-	static gp_text_style style = {NULL, 0, 0, 1, 1, 0};
+	static gp_text_style style = {NULL, 0, 0, 1, 1, 0, 1};
 
 	if (load_font_face(&style, self->val, config.font_height, lineno))
 		return 1;

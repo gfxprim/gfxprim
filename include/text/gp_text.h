@@ -60,6 +60,24 @@ typedef enum gp_text_flags {
 	 * no effect for 1bpp fonts.
 	 */
 	GP_TEXT_NOBG = 0x80,
+	/**
+	 * @brief Draws a halo around the text.
+	 *
+	 * The glyphs grown by gp_text_style::halo pixels in every direction
+	 * are drawn with the bg_color first, then the text is drawn over them.
+	 * The halos of all glyphs are drawn before the text, so that a halo
+	 * does not cover the neighbouring glyphs. The halo is not included in
+	 * the text metrics, it extends over the text box.
+	 */
+	GP_TEXT_HALO = 0x100,
+	/**
+	 * @brief Draws only the halo around the text.
+	 *
+	 * Can be used to draw the halos of text drawn by several calls, e.g.
+	 * glyph by glyph, before the text so that no halo covers any of the
+	 * glyphs.
+	 */
+	GP_TEXT_HALO_ONLY = 0x300,
 } gp_text_flags;
 
 /**
@@ -72,11 +90,11 @@ typedef enum gp_text_flags {
  * @param style A text font and style.
  * @param x An x coordinate inside the pixmap.
  * @param y An y coordinate inside the pixmap.
- * @param flags Either 0 or any combination of GP_TEXT_BEARING and GP_TEXT_NOBG
- *              and GP_VALIGN_*.
+ * @param flags Either 0 or any combination of GP_TEXT_BEARING, GP_TEXT_NOBG,
+ *              GP_TEXT_HALO or GP_TEXT_HALO_ONLY and GP_VALIGN_*.
  * @param fg_color Text color.
- * @param bg_color Background color. The background color is ignored for 1bpp
- *                 font formats.
+ * @param bg_color Background color, also the halo color. Apart from the halo
+ *                 the background color is ignored for 1bpp font formats.
  * @param str An UTF-8 string.
  * @param max_chars A maximum number of characters to draw, can be used to
  *                  limit the number of characters to draw from str.
@@ -98,11 +116,11 @@ gp_size gp_text_raw(gp_pixmap *pixmap, const gp_text_style *style,
  * @param style A text font and style.
  * @param x An x coordinate inside the pixmap.
  * @param y An y coordinate inside the pixmap.
- * @param flags Either 0 or any combination of GP_TEXT_BEARING and GP_TEXT_NOBG and
- *         GP_VALIGN_*
+ * @param flags Either 0 or any combination of GP_TEXT_BEARING, GP_TEXT_NOBG,
+ *              GP_TEXT_HALO or GP_TEXT_HALO_ONLY and GP_VALIGN_*.
  * @param fg_color Text color.
- * @param bg_color Background color. The background color is ignored for 1bpp
- *                 font formats.
+ * @param bg_color Background color, also the halo color. Apart from the halo
+ *                 the background color is ignored for 1bpp font formats.
  * @param str An UTF-8 string.
  *
  * @return A width of the rendered text.
@@ -124,11 +142,11 @@ gp_size gp_text(gp_pixmap *pixmap, const gp_text_style *style,
  * @param style A text font and style.
  * @param x An x coordinate inside the pixmap.
  * @param y An y coordinate inside the pixmap.
- * @param flags Either 0 or any combination of GP_TEXT_BEARING and GP_TEXT_NOBG
- *              and GP_VALIGN_*
+ * @param flags Either 0 or any combination of GP_TEXT_BEARING, GP_TEXT_NOBG,
+ *              GP_TEXT_HALO or GP_TEXT_HALO_ONLY and GP_VALIGN_*.
  * @param fg_color Text color.
- * @param bg_color Background color. The background color is ignored for 1bpp
- *                 font formats.
+ * @param bg_color Background color, also the halo color. Apart from the halo
+ *                 the background color is ignored for 1bpp font formats.
  * @param glyph And unicode glypth to draw.
  *
  * @return Returns glyhp advance plus any style extra spacing, i.e. how much
@@ -150,11 +168,11 @@ gp_size gp_glyph_draw(gp_pixmap *pixmap, const gp_text_style *style,
  * @param x1 An x1 coordinate inside the pixmap.
  * @param x2 An x2 coordinate inside the pixmap.
  * @param y An y coordinate inside the pixmap.
- * @param flags Either 0 or any combination of GP_TEXT_BEARING and GP_TEXT_NOBG
- *              and GP_VALIGN_*.
+ * @param flags Either 0 or any combination of GP_TEXT_BEARING, GP_TEXT_NOBG,
+ *              GP_TEXT_HALO or GP_TEXT_HALO_ONLY and GP_VALIGN_*.
  * @param fg_color Text color.
- * @param bg_color Background color. The background color is ignored for 1bpp
- *                 font formats.
+ * @param bg_color Background color, also the halo color. Apart from the halo
+ *                 the background color is ignored for 1bpp font formats.
  * @param str An UTF-8 string.
  *
  * @return A width of the rendered text.
@@ -212,11 +230,11 @@ gp_size gp_text_ext(gp_pixmap *pixmap, const gp_text_style *style,
  * @param style A text font and style.
  * @param x An x coordinate inside the pixmap.
  * @param y An y coordinate inside the pixmap.
- * @param flags Either 0 or any combination of GP_TEXT_BEARING and GP_TEXT_NOBG and
- *         GP_VALIGN_*
+ * @param flags Either 0 or any combination of GP_TEXT_BEARING, GP_TEXT_NOBG,
+ *              GP_TEXT_HALO or GP_TEXT_HALO_ONLY and GP_VALIGN_*.
  * @param fg_color Text color.
- * @param bg_color Background color. The background color is ignored for 1bpp
- *                 font formats.
+ * @param bg_color Background color, also the halo color. Apart from the halo
+ *                 the background color is ignored for 1bpp font formats.
  * @param fmt A printf like format.
  * @param ... A printf like parameters.
  *
@@ -236,11 +254,11 @@ gp_size gp_print(gp_pixmap *pixmap, const gp_text_style *style,
  * @param style A text font and style.
  * @param x An x coordinate inside the pixmap.
  * @param y An y coordinate inside the pixmap.
- * @param flags Either 0 or any combination of GP_TEXT_BEARING and GP_TEXT_NOBG and
- *         GP_VALIGN_*
+ * @param flags Either 0 or any combination of GP_TEXT_BEARING, GP_TEXT_NOBG,
+ *              GP_TEXT_HALO or GP_TEXT_HALO_ONLY and GP_VALIGN_*.
  * @param fg_color Text color.
- * @param bg_color Background color. The background color is ignored for 1bpp
- *                 font formats.
+ * @param bg_color Background color, also the halo color. Apart from the halo
+ *                 the background color is ignored for 1bpp font formats.
  * @param fmt A printf like format.
  * @param va A printf like parameters.
  *
@@ -263,11 +281,11 @@ gp_size gp_vprint(gp_pixmap *pixmap, const gp_text_style *style,
  * @param x1 An x1 coordinate inside the pixmap.
  * @param x2 An x2 coordinate inside the pixmap.
  * @param y An y coordinate inside the pixmap.
- * @param flags Either 0 or any combination of GP_TEXT_BEARING and GP_TEXT_NOBG
- *              and GP_VALIGN_*.
+ * @param flags Either 0 or any combination of GP_TEXT_BEARING, GP_TEXT_NOBG,
+ *              GP_TEXT_HALO or GP_TEXT_HALO_ONLY and GP_VALIGN_*.
  * @param fg_color Text color.
- * @param bg_color Background color. The background color is ignored for 1bpp
- *                 font formats.
+ * @param bg_color Background color, also the halo color. Apart from the halo
+ *                 the background color is ignored for 1bpp font formats.
  * @param fmt A printf like format.
  * @param ... A printf like parameters.
  *

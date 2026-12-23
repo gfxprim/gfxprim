@@ -187,16 +187,11 @@ static void info_printf(gp_pixmap *pixmap, gp_coord x, gp_coord y,
 static void info_printf(gp_pixmap *pixmap, gp_coord x, gp_coord y,
                         const char *fmt, ...)
 {
-	va_list va, vac;
+	va_list va;
 
 	va_start(va, fmt);
 
-	va_copy(vac, va);
-	gp_vprint(pixmap, config.style, x-1, y-1, GP_ALIGN_RIGHT|GP_VALIGN_BOTTOM|GP_TEXT_NOBG,
-	          black_pixel, white_pixel, fmt, vac);
-	va_end(vac);
-
-	gp_vprint(pixmap, config.style, x, y, GP_ALIGN_RIGHT|GP_VALIGN_BOTTOM|GP_TEXT_NOBG,
+	gp_vprint(pixmap, config.style, x, y, GP_ALIGN_RIGHT|GP_VALIGN_BOTTOM|GP_TEXT_HALO,
 	          white_pixel, black_pixel, fmt, va);
 
 	va_end(va);

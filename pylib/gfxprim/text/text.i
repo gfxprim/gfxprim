@@ -51,6 +51,7 @@
     style->pixel_xmul = xmul;
     style->pixel_ymul = ymul;
     style->char_xspace = spacing;
+    style->halo = 1;
 
     return style;
   }

@@ -66,6 +66,15 @@ typedef struct gp_text_style {
 	 * @brief Extra spacing (in pixels) between characters.
 	 */
 	int char_xspace;
+
+	/**
+	 * @brief A halo radius in font pixels (1 is default).
+	 *
+	 * The halo is drawn around the glyphs when GP_TEXT_HALO is passed to
+	 * the text drawing functions, the font pixels are multiplied and
+	 * spaced as the glyph pixels are.
+	 */
+	int halo;
 } gp_text_style;
 
 /**
@@ -77,7 +86,8 @@ typedef struct gp_text_style {
 	.pixel_yspace = 0, \
 	.pixel_xmul = 1, \
 	.pixel_ymul = 1, \
-	.char_xspace = 0 \
+	.char_xspace = 0, \
+	.halo = 1, \
 }
 
 /**

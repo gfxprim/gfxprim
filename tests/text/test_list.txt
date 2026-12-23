@@ -1,2 +1,3 @@
 # Text testsuite
 text_benchmark
+text_halo
