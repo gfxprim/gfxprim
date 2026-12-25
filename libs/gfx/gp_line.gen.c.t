@@ -116,6 +116,16 @@ static void line_{{ ma }}_{{ ps.suffix }}(gp_pixmap *pixmap, gp_coord x0, gp_coo
 {
 	struct gp_line_clip sa, sb;
 	struct half a = {}, b = {};
+
+	/* Nothing to clip, both halves are walked from the ends for all the steps */
+	if (gp_line_clip_inside({{ ma }}0, 1, pixmap->{{ 'h' if ymaj else 'w' }} - 1,
+	                        {{ mi }}0, mins, pixmap->{{ 'w' if ymaj else 'h' }} - 1, d, m, 0)) {
+		a = (struct half) {x0, y0, d/2};
+		b = (struct half) {x1, y1, d/2};
+		walk2_{{ ma }}_{{ ps.suffix }}(pixmap, &a, &b, d/2 + 1, 1, mins, d, m, pixval);
+		return;
+	}
+
 	int ha = half_{{ ma }}_{{ ps.suffix }}(pixmap, &sa, &a, x0, y0, 1, mins, d, m);
 	int hb = half_{{ ma }}_{{ ps.suffix }}(pixmap, &sb, &b, x1, y1, -1, -mins, d, m);
 	int64_t lo = GP_MAX(sa.first, sb.first), hi = GP_MIN(sa.last, sb.last);

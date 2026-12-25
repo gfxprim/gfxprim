@@ -238,6 +238,23 @@ static inline int gp_line_clip_box(int *first, int *last,
 }
 
 /*
+ * Returns non-zero if both ends of the line are inside of the box grown by
+ * the margin, then all the steps are and there is nothing to clip. The line
+ * ends at the step d, which moves the minor coordinate m times.
+ */
+static inline int gp_line_clip_inside(gp_coord smaj, int majs, gp_coord maj_max,
+                                      gp_coord smin, int mins, gp_coord min_max,
+                                      gp_coord d, gp_coord m, gp_coord margin)
+{
+	gp_coord emaj = smaj + majs * d, emin = smin + mins * m;
+
+	return GP_MIN(smaj, emaj) >= -margin &&
+	       GP_MAX(smaj, emaj) <= maj_max + margin &&
+	       GP_MIN(smin, emin) >= -margin &&
+	       GP_MAX(smin, emin) <= min_max + margin;
+}
+
+/*
  * Limits the steps of a half of the thin line, see gp_line.gen.c.t, to the
  * ones inside of the box extended by margin on all sides.
  *
@@ -252,6 +269,10 @@ static inline int gp_line_clip_range(int *first, int *last,
                                      gp_coord d, gp_coord m, gp_coord margin)
 {
 	int64_t kmin, kmax;
+
+	if (gp_line_clip_inside(smaj, majs, maj_max, smin, mins, min_max,
+	                        d, m, margin))
+		return 1;
 
 	if (!gp_line_clip_box(first, last, smaj, majs, maj_max,
 	                      smin, mins, min_max, margin, &kmin, &kmax))
