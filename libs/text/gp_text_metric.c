@@ -287,10 +287,9 @@ gp_size gp_text_decor_thickness(const gp_text_style *style,
 	return 0;
 }
 
-size_t gp_text_fit_width(const gp_text_style *style, const char *str,
-                         gp_size width)
+static size_t fit_chars(const gp_text_style *style, const char *str, gp_size width)
 {
-	size_t left = 0, right = strlen(str);
+	size_t left = 0, right = gp_utf8_strlen(str);
 	size_t mid = right;
 	gp_size wmid = gp_text_width_len(style, GP_TEXT_LEN_BBOX, str, right);
 
@@ -320,6 +319,16 @@ size_t gp_text_fit_width(const gp_text_style *style, const char *str,
 		else
 			return right;
 	}
+}
+
+gp_utf8_pos gp_text_fit_width(const gp_text_style *style, const char *str,
+                              gp_size width)
+{
+	gp_utf8_pos ret = gp_utf8_pos_first();
+
+	gp_utf8_pos_move(str, &ret, fit_chars(style, str, width));
+
+	return ret;
 }
 
 gp_size gp_text_cur_pos(const gp_text_style *style, const char *str, gp_coord x_off)

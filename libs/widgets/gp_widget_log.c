@@ -205,18 +205,15 @@ static gp_size text_indent(struct layout *layout, gp_size tx)
  */
 static size_t text_fit(const gp_text_style *font, const char *text, gp_size width, int force)
 {
-	size_t chars = gp_text_fit_width(font, text, width);
+	size_t bytes = gp_text_fit_width(font, text, width).bytes;
 
-	while (chars && ((unsigned char)text[chars] & 0xc0) == 0x80)
-		chars--;
-
-	if (!chars && force && *text) {
-		chars = 1;
-		while (((unsigned char)text[chars] & 0xc0) == 0x80)
-			chars++;
+	if (!bytes && force && *text) {
+		bytes = 1;
+		while (((unsigned char)text[bytes] & 0xc0) == 0x80)
+			bytes++;
 	}
 
-	return chars;
+	return bytes;
 }
 
 /*

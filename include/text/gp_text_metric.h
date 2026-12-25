@@ -16,6 +16,7 @@
 #define TEXT_GP_TEXT_METRIC_H
 
 #include <core/gp_types.h>
+#include <utils/gp_utf_pos.h>
 #include <text/gp_text_style.h>
 
 enum gp_text_len_type {
@@ -227,10 +228,11 @@ gp_size gp_text_decor_thickness(const gp_text_style *style,
  * @param str An UTF-8 string.
  * @param width Width in pixels.
  *
- * @return How many characters from the string will fit the space.
+ * @return A position in the string after the last character that fits, i.e. how
+ *         many bytes and characters from the string will fit the space.
  */
-size_t gp_text_fit_width(const gp_text_style *style, const char *str,
-                         gp_size width);
+gp_utf8_pos gp_text_fit_width(const gp_text_style *style, const char *str,
+                              gp_size width);
 
 /**
  * @brief Returns position between string characters given an x pixel coordinate
