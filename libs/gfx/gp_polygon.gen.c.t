@@ -215,7 +215,13 @@ static int comp_hlines(const void *a, const void *b)
 	const struct hline *ha = a;
 	const struct hline *hb = b;
 
-	return ha->lx <= hb->lx || ((ha->lx == hb->lx) && ha->rx <= hb->rx);
+	if (ha->lx != hb->lx)
+		return ha->lx < hb->lx ? -1 : 1;
+
+	if (ha->rx != hb->rx)
+		return ha->rx < hb->rx ? -1 : 1;
+
+	return 0;
 }
 
 @ for ps in pixelpacks:

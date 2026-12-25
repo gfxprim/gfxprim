@@ -19,7 +19,7 @@
 struct testcase {
 	/* polygon description */
 	unsigned int edge_count;
-	gp_coord edges[64];
+	gp_coord edges[128];
 
 	/* expected result */
 	gp_size w, h;
@@ -455,6 +455,51 @@ struct testcase testcase_cross_6 = {
 };
 
 
+/*
+ * A sawtooth with 50 crossings in the scanline in the middle of the teeth. That
+ * many crossings are sorted by qsort() instead of the bubble sort.
+ */
+struct testcase testcase_sawtooth = {
+	.edge_count = 51,
+	.edges = {
+		1, 3, 2, 1,
+		3, 3, 4, 1,
+		5, 3, 6, 1,
+		7, 3, 8, 1,
+		9, 3, 10, 1,
+		11, 3, 12, 1,
+		13, 3, 14, 1,
+		15, 3, 16, 1,
+		17, 3, 18, 1,
+		19, 3, 20, 1,
+		21, 3, 22, 1,
+		23, 3, 24, 1,
+		25, 3, 26, 1,
+		27, 3, 28, 1,
+		29, 3, 30, 1,
+		31, 3, 32, 1,
+		33, 3, 34, 1,
+		35, 3, 36, 1,
+		37, 3, 38, 1,
+		39, 3, 40, 1,
+		41, 3, 42, 1,
+		43, 3, 44, 1,
+		45, 3, 46, 1,
+		47, 3, 48, 1,
+		49, 3, 50, 1,
+		51, 3,
+	},
+	.w = 53,
+	.h = 5,
+	.pixmap = {
+		0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0,
+		0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0,
+		0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0,
+		0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	}
+};
+
 const struct tst_suite tst_suite = {
 	.suite_name = "Polygon Testsuite",
 	.tests = {
@@ -533,6 +578,10 @@ const struct tst_suite tst_suite = {
 		{.name = "Cross 6x6",
 		 .tst_fn = test_polygon,
 		 .data = &testcase_cross_6},
+
+		{.name = "Sawtooth 50 crossings",
+		 .tst_fn = test_polygon,
+		 .data = &testcase_sawtooth},
 
 		{.name = NULL}
 	}
