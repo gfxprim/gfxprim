@@ -237,6 +237,26 @@ off_t gp_io_size_rem(gp_io *self);
 int gp_io_fill(gp_io *self, void *buf, size_t size);
 
 /**
+ * @brief Reads the whole I/O into a newly allocated buffer.
+ *
+ * Reads until the end of the I/O. The buffer is always terminated with a
+ * zero byte, which is not counted in the length, so that a text can be
+ * parsed as a string directly.
+ *
+ * If the I/O is seekable gp_io_size_rem() is used to allocate the buffer
+ * once and to fail early when the input is longer than max_len.
+ *
+ * @param self An I/O.
+ * @param max_len The largest length accepted, a longer input fails with
+ *                EFBIG.
+ * @param len Set to the length of the data on success.
+ *
+ * @return A buffer to be freed with free() or NULL on a failure with errno
+ *         set.
+ */
+void *gp_io_read_all(gp_io *self, size_t max_len, size_t *len);
+
+/**
  * @brief Writes whole buffer or retuns error.
  *
  * This is a gp_io_write() call with retries that attempts to write whole

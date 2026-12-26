@@ -3,6 +3,8 @@
  * Copyright (C) 2009-2014 Cyril Hrubis <metan@ucw.cz>
  */
 
+#include <stdlib.h>
+#include <stdint.h>
 #include <string.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -635,6 +637,205 @@ static int test_io_fill(void)
 	return TST_PASSED;
 }
 
+static size_t read_all_len;
+static size_t read_all_pos;
+static int read_all_fail;
+static off_t read_all_hint;
+
+static uint8_t read_all_byte(size_t i)
+{
+	return (i * 31) % 251;
+}
+
+/* Short reads of a pattern, so that the buffer is filled in many steps */
+static ssize_t read_all_read(gp_io GP_UNUSED(*io), void *buf, size_t size)
+{
+	size_t i, ret = GP_MIN(1000u, GP_MIN(size, read_all_len - read_all_pos));
+
+	if (read_all_fail && read_all_pos >= 9000) {
+		errno = EIO;
+		return -1;
+	}
+
+	for (i = 0; i < ret; i++)
+		((uint8_t*)buf)[i] = read_all_byte(read_all_pos + i);
+
+	read_all_pos += ret;
+
+	return ret;
+}
+
+/*
+ * Reports read_all_hint as the size, which does not have to match what is
+ * read, or fails when it's negative.
+ */
+static off_t read_all_seek(gp_io GP_UNUSED(*io), off_t off,
+                           enum gp_seek_whence whence)
+{
+	if (read_all_hint < 0 || off) {
+		errno = ENOSYS;
+		return -1;
+	}
+
+	switch (whence) {
+	case GP_SEEK_CUR:
+		return read_all_pos;
+	case GP_SEEK_END:
+		return read_all_hint;
+	case GP_SEEK_SET:
+		return 0;
+	}
+
+	return -1;
+}
+
+static int try_read_all_(size_t len, size_t max_len, int fail, int exp_errno,
+                         off_t hint)
+{
+	gp_io io = {.read = read_all_read, .seek = read_all_seek};
+	uint8_t *buf;
+	size_t i, out_len = 42;
+
+	read_all_len = len;
+	read_all_pos = 0;
+	read_all_fail = fail;
+	read_all_hint = hint;
+
+	errno = 0;
+	buf = gp_io_read_all(&io, max_len, &out_len);
+
+	if (exp_errno) {
+		if (buf) {
+			tst_msg("len=%zu max_len=%zu succeeded", len, max_len);
+			free(buf);
+			return 1;
+		}
+
+		if (errno != exp_errno) {
+			tst_msg("len=%zu max_len=%zu wrong errno: %s",
+			        len, max_len, strerror(errno));
+			return 1;
+		}
+
+		return 0;
+	}
+
+	if (!buf) {
+		tst_msg("len=%zu max_len=%zu failed: %s",
+		        len, max_len, strerror(errno));
+		return 1;
+	}
+
+	if (out_len != len) {
+		tst_msg("len=%zu read %zu", len, out_len);
+		free(buf);
+		return 1;
+	}
+
+	for (i = 0; i < len; i++) {
+		if (buf[i] != read_all_byte(i)) {
+			tst_msg("len=%zu wrong data at %zu", len, i);
+			free(buf);
+			return 1;
+		}
+	}
+
+	if (buf[len]) {
+		tst_msg("len=%zu not zero terminated", len);
+		free(buf);
+		return 1;
+	}
+
+	free(buf);
+	return 0;
+}
+
+/* With a correct size, a smaller and a larger one and an unknown size */
+static int try_read_all(size_t len, size_t max_len, int fail, int exp_errno)
+{
+	int ret = 0;
+
+	ret += try_read_all_(len, max_len, fail, exp_errno, len);
+	ret += try_read_all_(len, max_len, fail, exp_errno, len / 2);
+	/* A size over max_len fails early, before anything is read */
+	ret += try_read_all_(len, max_len, fail,
+	                     2 * len + 1 > max_len ? EFBIG : exp_errno,
+	                     2 * len + 1);
+	ret += try_read_all_(len, max_len, fail, exp_errno, -1);
+
+	return ret;
+}
+
+static int test_io_read_all_mem(void)
+{
+	static char data[] = "some data";
+	gp_io *io = gp_io_mem(data, sizeof(data) - 1, NULL);
+	char *buf, tmp[5];
+	size_t len;
+	int ret = TST_PASSED;
+
+	if (!io) {
+		tst_msg("Failed to create mem I/O");
+		return TST_UNTESTED;
+	}
+
+	/* The size counts from the current offset */
+	if (gp_io_fill(io, tmp, sizeof(tmp))) {
+		tst_msg("Failed to read");
+		gp_io_close(io);
+		return TST_FAILED;
+	}
+
+	buf = gp_io_read_all(io, 4, &len);
+	if (!buf) {
+		tst_msg("Failed to read all: %s", strerror(errno));
+		gp_io_close(io);
+		return TST_FAILED;
+	}
+
+	if (len != 4 || strcmp(buf, "data")) {
+		tst_msg("Read '%s' len=%zu", buf, len);
+		ret = TST_FAILED;
+	}
+
+	free(buf);
+	gp_io_rewind(io);
+
+	buf = gp_io_read_all(io, 4, &len);
+	if (buf || errno != EFBIG) {
+		tst_msg("Read longer than max_len %p %s", buf, strerror(errno));
+		free(buf);
+		ret = TST_FAILED;
+	}
+
+	gp_io_close(io);
+
+	return ret;
+}
+
+static int test_io_read_all(void)
+{
+	int fail = 0;
+
+	fail += try_read_all(0, 0, 0, 0);
+	fail += try_read_all(0, 100, 0, 0);
+	fail += try_read_all(1, 0, 0, EFBIG);
+	fail += try_read_all(100, 100, 0, 0);
+	fail += try_read_all(101, 100, 0, EFBIG);
+	fail += try_read_all(8191, 100000, 0, 0);
+	fail += try_read_all(8192, 100000, 0, 0);
+	fail += try_read_all(20000, 20000, 0, 0);
+	fail += try_read_all(20001, 20000, 0, EFBIG);
+	fail += try_read_all(100000, 20000, 0, EFBIG);
+	fail += try_read_all(20000, SIZE_MAX, 0, 0);
+	fail += try_read_all(20000, 100000, 1, EIO);
+
+	if (fail)
+		return TST_FAILED;
+
+	return TST_PASSED;
+}
+
 static size_t counter;
 
 static ssize_t flush_write(gp_io GP_UNUSED(*io), const void *buf, size_t size)
@@ -771,6 +972,14 @@ const struct tst_suite tst_suite = {
 
 		{.name = "io_fill",
 		 .tst_fn = test_io_fill},
+
+		{.name = "io_read_all",
+		 .tst_fn = test_io_read_all,
+		 .flags = TST_CHECK_MALLOC},
+
+		{.name = "io_read_all_mem",
+		 .tst_fn = test_io_read_all_mem,
+		 .flags = TST_CHECK_MALLOC},
 
 		{.name = "io_flush",
 		 .tst_fn = test_io_flush},

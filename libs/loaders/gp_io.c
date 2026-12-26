@@ -4,6 +4,8 @@
  */
 
 #include <errno.h>
+#include <stdlib.h>
+#include <stdint.h>
 #include <string.h>
 #include <unistd.h>
 #include <sys/types.h>
@@ -555,6 +557,82 @@ int gp_io_fill(gp_io *io, void *buf, size_t size)
 	} while (read < size);
 
 	return 0;
+}
+
+void *gp_io_read_all(gp_io *io, size_t max_len, size_t *len)
+{
+	size_t size = 0, used = 0, size_max, first = 8192;
+	char *buf = NULL;
+	off_t rem;
+
+	/* The data, one byte to detect a longer input and the zero */
+	if (max_len > SIZE_MAX - 2)
+		max_len = SIZE_MAX - 2;
+
+	size_max = max_len + 2;
+
+	/*
+	 * When the size is known the buffer is allocated once, with room for
+	 * the zero and for the read that finds the end. The size is only a
+	 * hint, an I/O that changes in the meantime is read just the same.
+	 */
+	rem = gp_io_size_rem(io);
+	if (rem != (off_t)-1) {
+		if ((uint64_t)rem > max_len) {
+			GP_WARN("Input longer than %zu bytes", max_len);
+			errno = EFBIG;
+			return NULL;
+		}
+
+		first = rem + 2;
+	}
+
+	for (;;) {
+		ssize_t ret;
+
+		if (used + 1 >= size) {
+			char *new_buf;
+
+			if (!size)
+				size = GP_MIN(first, size_max);
+			else if (size > size_max / 2)
+				size = size_max;
+			else
+				size *= 2;
+
+			new_buf = realloc(buf, size);
+			if (!new_buf) {
+				free(buf);
+				errno = ENOMEM;
+				return NULL;
+			}
+
+			buf = new_buf;
+		}
+
+		ret = gp_io_read(io, buf + used, size - used - 1);
+		if (ret < 0) {
+			free(buf);
+			return NULL;
+		}
+
+		if (!ret)
+			break;
+
+		used += ret;
+
+		if (used > max_len) {
+			GP_WARN("Input longer than %zu bytes", max_len);
+			free(buf);
+			errno = EFBIG;
+			return NULL;
+		}
+	}
+
+	buf[used] = 0;
+	*len = used;
+
+	return buf;
 }
 
 int gp_io_flush(gp_io *io, const void *buf, size_t size)
