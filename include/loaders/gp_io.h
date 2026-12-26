@@ -212,6 +212,16 @@ static inline off_t gp_io_peek(gp_io *self, void *buf, size_t size)
 off_t gp_io_size(gp_io *self);
 
 /**
+ * @brief Returns the size of the data from the current offset to the end.
+ *
+ * @param self An I/O.
+ *
+ * @return The size of the data that are left to be read or (off_t)-1 when
+ *         the I/O cannot seek, i.e. the size is not known.
+ */
+off_t gp_io_size_rem(gp_io *self);
+
+/**
  * @brief Fills whole buffer or returns error.
  *
  * This is a gp_io_read() call with retries that attempts to fill the buffer as

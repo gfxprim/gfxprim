@@ -527,6 +527,56 @@ failed:
 	return TST_FAILED;
 }
 
+static int size_rem(gp_io *io, off_t exp)
+{
+	off_t ret = gp_io_size_rem(io);
+
+	if (ret != exp) {
+		tst_msg("gp_io_size_rem() returned %lli expected %lli",
+		        (long long)ret, (long long)exp);
+		return 1;
+	}
+
+	return 0;
+}
+
+static int test_io_size_rem(void)
+{
+	static char data[100];
+	gp_io *io = gp_io_mem(data, sizeof(data), NULL);
+	char buf[30];
+	int fail = 0;
+
+	if (!io) {
+		tst_msg("Failed to create mem I/O");
+		return TST_UNTESTED;
+	}
+
+	fail += size_rem(io, 100);
+
+	if (gp_io_fill(io, buf, sizeof(buf))) {
+		tst_msg("Failed to read");
+		fail++;
+	}
+
+	fail += size_rem(io, 70);
+
+	if (gp_io_tell(io) != 30) {
+		tst_msg("gp_io_size_rem() moved the offset");
+		fail++;
+	}
+
+	gp_io_seek(io, 0, GP_SEEK_END);
+	fail += size_rem(io, 0);
+
+	gp_io_close(io);
+
+	if (fail)
+		return TST_FAILED;
+
+	return TST_PASSED;
+}
+
 static ssize_t test_io_fill_read(gp_io GP_UNUSED(*io), void *buf, size_t size)
 {
 	ssize_t ret = GP_MIN(7u, size);
@@ -701,6 +751,10 @@ const struct tst_suite tst_suite = {
 
 		{.name = "io_sub_io",
 		 .tst_fn = test_io_sub_io,
+		 .flags = TST_CHECK_MALLOC},
+
+		{.name = "io_size_rem",
+		 .tst_fn = test_io_size_rem,
 		 .flags = TST_CHECK_MALLOC},
 
 		{.name = "io_file",

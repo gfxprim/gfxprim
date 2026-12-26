@@ -27,6 +27,7 @@ gp_io_read_b2
 gp_io_read_b4
 gp_io_readf
 gp_io_size
+gp_io_size_rem
 gp_io_sub_io
 gp_io_wbuffer
 gp_io_writef

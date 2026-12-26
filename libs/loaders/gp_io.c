@@ -517,6 +517,21 @@ off_t gp_io_size(gp_io *io)
 	return ret;
 }
 
+off_t gp_io_size_rem(gp_io *io)
+{
+	off_t cur, size;
+
+	cur = gp_io_tell(io);
+	if (cur == (off_t)-1)
+		return (off_t)-1;
+
+	size = gp_io_size(io);
+	if (size == (off_t)-1)
+		return (off_t)-1;
+
+	return size > cur ? size - cur : 0;
+}
+
 int gp_io_fill(gp_io *io, void *buf, size_t size)
 {
 	size_t read = 0;

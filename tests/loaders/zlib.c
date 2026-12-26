@@ -203,6 +203,11 @@ static int test_seek_fail(void)
 		fail++;
 	}
 
+	if (gp_io_size_rem(s.io) != (off_t)-1) {
+		tst_msg("gp_io_size_rem() succeeded");
+		fail++;
+	}
+
 	fail += check_at(s.io, 100);
 
 	fail += seek_fail(s.io, -1, GP_SEEK_SET, EINVAL);
