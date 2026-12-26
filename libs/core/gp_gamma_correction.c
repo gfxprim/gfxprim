@@ -11,6 +11,30 @@
 
 static gp_gamma_table *tables = NULL;
 
+/*
+ * Precomputed tables for 8-bit sRGB channels.
+ *
+ * These are never modified, inserted into the list or freed.
+ */
+static gp_gamma_table srgb8_to_lin10 = {
+	.corr_type = GP_CORRECTION_TYPE_SRGB,
+	.in_bits = 8,
+	.out_bits = 10,
+	.u16 = gp_srgb8_to_lin10_tbl,
+};
+
+static gp_gamma_table lin10_to_srgb8 = {
+	.corr_type = GP_CORRECTION_TYPE_SRGB,
+	.in_bits = 10,
+	.out_bits = 8,
+	.u8 = gp_lin10_to_srgb8_tbl,
+};
+
+static int is_static_table(const gp_gamma_table *table)
+{
+	return table == &srgb8_to_lin10 || table == &lin10_to_srgb8;
+}
+
 static void fill_gamma_table8(gp_gamma_table *table, float gamma,
                               uint8_t in_bits, uint8_t out_bits)
 {
@@ -99,6 +123,14 @@ static gp_gamma_table *get_table(gp_correction_type corr_type, float gamma,
 {
 	gp_gamma_table *i;
 
+	if (corr_type == GP_CORRECTION_TYPE_SRGB) {
+		if (in_bits == 8 && out_bits == 10)
+			return &srgb8_to_lin10;
+
+		if (in_bits == 10 && out_bits == 8)
+			return &lin10_to_srgb8;
+	}
+
 	for (i = tables; i; i = i->next) {
 		if (gamma == i->gamma && in_bits == i->in_bits &&
 		    out_bits == i->out_bits && corr_type == i->corr_type)
@@ -129,6 +161,11 @@ static gp_gamma_table *get_table(gp_correction_type corr_type, float gamma,
 	i->ref_count = 1;
 	i->corr_type = corr_type;
 
+	if (out_bits > 8)
+		i->u16 = (uint16_t*)i->buf;
+	else
+		i->u8 = i->buf;
+
 	switch (corr_type) {
 	case GP_CORRECTION_TYPE_GAMMA:
 		if (out_bits > 8)
@@ -158,7 +195,7 @@ static gp_gamma_table *get_table(gp_correction_type corr_type, float gamma,
 
 static void put_table(gp_gamma_table *table)
 {
-	if (!table)
+	if (!table || is_static_table(table))
 		return;
 
 	table->ref_count--;
@@ -190,7 +227,7 @@ static void put_table(gp_gamma_table *table)
 
 static void ref_table(gp_gamma_table *table)
 {
-	if (!table)
+	if (!table || is_static_table(table))
 		return;
 
 	table->ref_count++;

@@ -51,6 +51,9 @@
  * The tables for particular gamma are reference counted. There is only one
  * table for particular gamma value and bit depth in memory at a time.
  *
+ * The tables for 8-bit sRGB channels are compiled into the library, hence they
+ * are neither allocated nor reference counted.
+ *
  * The pointers to gamma tables are storied in gp_gamma structure and are
  * organized in the same order as channels. The lin tables linearize pixel
  * values and use at least two more bits than the input size. The enc tables
@@ -129,17 +132,24 @@ typedef struct gp_gamma_table {
 	unsigned int ref_count;
 	struct gp_gamma_table *next;
 
-	/** @brief Lookup table */
+	/**
+	 * @brief Lookup table
+	 *
+	 * Points either to the buf or to a table compiled into the library.
+	 */
 	union {
 		/**
 		 * @brief 8-bit lookup table pointer
 		 */
-		uint8_t u8[0];
+		uint8_t *u8;
 		/**
 		 * @brief 16-bit lookup table pointer
 		 */
-		uint16_t u16[0];
+		uint16_t *u16;
 	};
+
+	/** @brief Lookup table data, unused for compiled in tables */
+	uint8_t buf[];
 } gp_gamma_table;
 
 /**
