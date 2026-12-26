@@ -11,6 +11,7 @@ pnm
 pcx
 heic
 zip
+zlib
 io
 loader
 save_load.gen

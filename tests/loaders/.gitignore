@@ -14,6 +14,7 @@
 /save_abort.gen
 /save_load.gen
 /zip
+/zlib
 /loaders_suite
 /line_convert
 /container

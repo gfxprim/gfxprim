@@ -25,9 +25,11 @@
  * - EIO when the compressed data end before the end of the stream
  * - ENOMEM when zlib fails to allocate memory
  *
- * The stream can be rewound to the start and moved forward, which inflates
- * the data in between. There is no seek to the end since the size of the
- * data is known only once all of them were inflated, gp_io_size() fails.
+ * The stream can be seeked to any offset, a seek forward inflates the data
+ * in between and a seek back inflates the stream again from the start, so
+ * the I/O the stream is created on has to be seekable for that. There is
+ * no seek to the end since the size of the data is known only once all of
+ * them were inflated, gp_io_size() fails.
  *
  * @param io An I/O.
  * @param comp_size The size of the compressed data in the I/O. The library

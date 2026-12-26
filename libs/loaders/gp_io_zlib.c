@@ -17,6 +17,8 @@
 
 #define BUFS 512u
 
+#define OFF_MAX ((off_t)(((uint64_t)1 << (sizeof(off_t) * 8 - 1)) - 1))
+
 struct priv {
 	z_stream strm;
 
@@ -149,39 +151,77 @@ static int zlib_reset(struct priv *priv)
 	return 0;
 }
 
+/* Inflates and throws away the data up to the offset */
+static int zlib_skip(gp_io *io, size_t offset)
+{
+	struct priv *priv = GP_IO_PRIV(io);
+	char buf[BUFS];
+
+	while (priv->bytes_read < offset) {
+		ssize_t ret = zlib_read(io, buf, GP_MIN(sizeof(buf), offset - priv->bytes_read));
+
+		if (ret < 0)
+			return -1;
+
+		if (ret == 0) {
+			GP_DEBUG(1, "Seek past the end of the stream");
+			errno = EINVAL;
+			return -1;
+		}
+	}
+
+	return 0;
+}
+
+/*
+ * There is no random access into a deflate stream, so a seek forward
+ * inflates the data in between and a seek back starts over from the start
+ * of the stream. The size is not known until all data were inflated, which
+ * is why there is no seek to the end.
+ */
 static off_t zlib_seek(gp_io *io, off_t offset, enum gp_seek_whence whence)
 {
 	struct priv *priv = GP_IO_PRIV(io);
-	off_t ret;
+	off_t pos;
 
-	GP_DEBUG(3, "Seek %li %u", (long)offset, whence);
+	GP_DEBUG(3, "Seek %lli %u", (long long)offset, whence);
 
-	if (whence == GP_SEEK_CUR) {
-		if (offset == 0)
-			return priv->bytes_read;
-		if (offset < 0)
-			goto out;
-		char b[offset];
-		priv->bytes_read += offset;
-		gp_io_fill(io, b, offset);
-		return priv->bytes_read;
+	switch (whence) {
+	case GP_SEEK_SET:
+		pos = offset;
+	break;
+	case GP_SEEK_CUR:
+		if (offset > 0 && (off_t)priv->bytes_read > OFF_MAX - offset) {
+			errno = EINVAL;
+			return (off_t)-1;
+		}
+		pos = (off_t)priv->bytes_read + offset;
+	break;
+	default:
+		errno = ENOSYS;
+		return (off_t)-1;
 	}
 
-	if (whence == GP_SEEK_SET && offset == 0) {
-		ret = gp_io_seek(priv->io, priv->io_start, GP_SEEK_SET);
+	if (pos < 0 || (uint64_t)pos > SIZE_MAX) {
+		errno = EINVAL;
+		return (off_t)-1;
+	}
 
-		if (ret == (off_t)-1)
-			return ret;
+	if ((size_t)pos < priv->bytes_read) {
+		GP_DEBUG(2, "Seek back to %lli, inflating from the start",
+		         (long long)pos);
+
+		if (gp_io_seek(priv->io, priv->io_start, GP_SEEK_SET) == (off_t)-1)
+			return (off_t)-1;
 
 		if (zlib_reset(priv))
 			return (off_t)-1;
-
-		return 0;
 	}
 
-out:
-	errno = ENOSYS;
-	return (off_t)-1;
+	if (zlib_skip(io, pos))
+		return (off_t)-1;
+
+	return pos;
 }
 
 int gp_io_zlib_reset(gp_io *io, gp_io *sub_io, size_t comp_size)
