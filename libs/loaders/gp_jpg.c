@@ -129,6 +129,7 @@ static int load_cmyk(struct jpeg_decompress_struct *cinfo, gp_pixmap *ret,
 struct my_source_mgr {
 	struct jpeg_source_mgr mgr;
 	int start_of_file;
+	int read_failed;
 	void *buffer;
 	size_t size;
 	gp_io *io;
@@ -146,7 +147,15 @@ static boolean fill_input_buffer(struct jpeg_decompress_struct *cinfo)
 	ret = gp_io_read(src->io, src->buffer, src->size);
 
 	if (ret <= 0) {
-		GP_WARN("Failed to fill buffer, IORead returned %i", ret);
+		/*
+		 * The libjpeg may ask for more data many times, e.g. for each
+		 * two bytes of a truncated 64kB marker segment.
+		 */
+		if (!src->read_failed)
+			GP_WARN("Failed to fill buffer, IORead returned %i", ret);
+
+		src->read_failed = 1;
+
 		if (src->start_of_file)
 			ERREXIT(cinfo, JERR_INPUT_EMPTY);
 
@@ -202,6 +211,7 @@ static inline void init_source_mgr(struct my_source_mgr *src, gp_io *io,
 	src->buffer = buf;
 	src->size = buf_size;
 	src->start_of_file = 1;
+	src->read_failed = 0;
 }
 
 #define JPEG_COM_MAX 128
