@@ -149,20 +149,6 @@ static int zlib_reset(struct priv *priv)
 	return 0;
 }
 
-static off_t zlib_seek_end(gp_io *io)
-{
-	struct priv *priv = GP_IO_PRIV(io);
-	char buf[BUFS];
-	int ret;
-
-	while ((ret = zlib_read(io, buf, sizeof(buf))) > 0);
-
-	if (ret < 0)
-		return (off_t)-1;
-
-	return priv->bytes_read;
-}
-
 static off_t zlib_seek(gp_io *io, off_t offset, enum gp_seek_whence whence)
 {
 	struct priv *priv = GP_IO_PRIV(io);
@@ -192,9 +178,6 @@ static off_t zlib_seek(gp_io *io, off_t offset, enum gp_seek_whence whence)
 
 		return 0;
 	}
-
-	if (whence == GP_SEEK_END && offset == 0)
-		return zlib_seek_end(io);
 
 out:
 	errno = ENOSYS;

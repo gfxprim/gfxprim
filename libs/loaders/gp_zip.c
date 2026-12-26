@@ -131,6 +131,20 @@ static int seek_bytes(gp_io *io, uint32_t bytes)
 	return 0;
 }
 
+/* Reads a stream to its end, returns zero or errno */
+static int drain(gp_io *io)
+{
+	char buf[512];
+	ssize_t ret;
+
+	while ((ret = gp_io_read(io, buf, sizeof(buf))) > 0);
+
+	if (ret < 0)
+		return errno;
+
+	return 0;
+}
+
 static int zip_load_header(gp_io *io, struct zip_local_header *header)
 {
 	int ret;
@@ -298,8 +312,8 @@ static int zip_next_file(struct zip_priv *priv, gp_pixmap **img,
 		 * - File is not image -> need to get to the end of the record
 		 * - All image data were not consumed by loader (may happen)
 		 */
-		if (gp_io_seek(io, 0, GP_SEEK_END) == (off_t)-1)
-			GP_DEBUG(1, "Failed to seek Zlib IO");
+		if (drain(io))
+			GP_DEBUG(1, "Failed to read Zlib IO: %s", strerror(errno));
 
 		gp_io_close(io);
 
