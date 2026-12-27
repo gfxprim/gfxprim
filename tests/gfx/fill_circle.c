@@ -198,6 +198,161 @@ struct testcase testcase_circle_r_6_clip = {
 	}
 };
 
+/* The outermost pixels are still in the pixmap */
+struct testcase testcase_circle_edge_left = {
+	.x = -2,
+	.y = 2,
+	.r = 2,
+
+	.w = 5,
+	.h = 5,
+
+	.pixmap = {
+		0, 0, 0, 0, 0,
+		1, 0, 0, 0, 0,
+		1, 0, 0, 0, 0,
+		1, 0, 0, 0, 0,
+		0, 0, 0, 0, 0,
+	}
+};
+
+struct testcase testcase_circle_edge_right = {
+	.x = 6,
+	.y = 2,
+	.r = 2,
+
+	.w = 5,
+	.h = 5,
+
+	.pixmap = {
+		0, 0, 0, 0, 0,
+		0, 0, 0, 0, 1,
+		0, 0, 0, 0, 1,
+		0, 0, 0, 0, 1,
+		0, 0, 0, 0, 0,
+	}
+};
+
+struct testcase testcase_circle_edge_top = {
+	.x = 2,
+	.y = -2,
+	.r = 2,
+
+	.w = 5,
+	.h = 5,
+
+	.pixmap = {
+		0, 1, 1, 1, 0,
+		0, 0, 0, 0, 0,
+		0, 0, 0, 0, 0,
+		0, 0, 0, 0, 0,
+		0, 0, 0, 0, 0,
+	}
+};
+
+struct testcase testcase_circle_edge_bottom = {
+	.x = 2,
+	.y = 6,
+	.r = 2,
+
+	.w = 5,
+	.h = 5,
+
+	.pixmap = {
+		0, 0, 0, 0, 0,
+		0, 0, 0, 0, 0,
+		0, 0, 0, 0, 0,
+		0, 0, 0, 0, 0,
+		0, 1, 1, 1, 0,
+	}
+};
+
+/* Fully outside of the pixmap */
+struct testcase testcase_circle_out_left = {
+	.x = -3,
+	.y = 2,
+	.r = 2,
+
+	.w = 5,
+	.h = 5,
+
+	.pixmap = {
+		0, 0, 0, 0, 0,
+		0, 0, 0, 0, 0,
+		0, 0, 0, 0, 0,
+		0, 0, 0, 0, 0,
+		0, 0, 0, 0, 0,
+	}
+};
+
+struct testcase testcase_circle_out_right = {
+	.x = 7,
+	.y = 2,
+	.r = 2,
+
+	.w = 5,
+	.h = 5,
+
+	.pixmap = {
+		0, 0, 0, 0, 0,
+		0, 0, 0, 0, 0,
+		0, 0, 0, 0, 0,
+		0, 0, 0, 0, 0,
+		0, 0, 0, 0, 0,
+	}
+};
+
+struct testcase testcase_circle_out_top = {
+	.x = 2,
+	.y = -3,
+	.r = 2,
+
+	.w = 5,
+	.h = 5,
+
+	.pixmap = {
+		0, 0, 0, 0, 0,
+		0, 0, 0, 0, 0,
+		0, 0, 0, 0, 0,
+		0, 0, 0, 0, 0,
+		0, 0, 0, 0, 0,
+	}
+};
+
+struct testcase testcase_circle_out_bottom = {
+	.x = 2,
+	.y = 7,
+	.r = 2,
+
+	.w = 5,
+	.h = 5,
+
+	.pixmap = {
+		0, 0, 0, 0, 0,
+		0, 0, 0, 0, 0,
+		0, 0, 0, 0, 0,
+		0, 0, 0, 0, 0,
+		0, 0, 0, 0, 0,
+	}
+};
+
+struct testcase testcase_circle_out_far = {
+	.x = INT32_MAX,
+	.y = INT32_MIN,
+	.r = 1000,
+
+	.w = 5,
+	.h = 5,
+
+	.pixmap = {
+		0, 0, 0, 0, 0,
+		0, 0, 0, 0, 0,
+		0, 0, 0, 0, 0,
+		0, 0, 0, 0, 0,
+		0, 0, 0, 0, 0,
+	}
+};
+
 const struct tst_suite tst_suite = {
 	.suite_name = "FillCircle Testsuite",
 	.tests = {
@@ -232,6 +387,42 @@ const struct tst_suite tst_suite = {
 		{.name = "FillCircle r=6 + clipping",
 		 .tst_fn = test_circle,
 		 .data = &testcase_circle_r_6_clip},
+
+		{.name = "FillCircle edge left",
+		 .tst_fn = test_circle,
+		 .data = &testcase_circle_edge_left},
+
+		{.name = "FillCircle edge right",
+		 .tst_fn = test_circle,
+		 .data = &testcase_circle_edge_right},
+
+		{.name = "FillCircle edge top",
+		 .tst_fn = test_circle,
+		 .data = &testcase_circle_edge_top},
+
+		{.name = "FillCircle edge bottom",
+		 .tst_fn = test_circle,
+		 .data = &testcase_circle_edge_bottom},
+
+		{.name = "FillCircle out left",
+		 .tst_fn = test_circle,
+		 .data = &testcase_circle_out_left},
+
+		{.name = "FillCircle out right",
+		 .tst_fn = test_circle,
+		 .data = &testcase_circle_out_right},
+
+		{.name = "FillCircle out top",
+		 .tst_fn = test_circle,
+		 .data = &testcase_circle_out_top},
+
+		{.name = "FillCircle out bottom",
+		 .tst_fn = test_circle,
+		 .data = &testcase_circle_out_bottom},
+
+		{.name = "FillCircle out far",
+		 .tst_fn = test_circle,
+		 .data = &testcase_circle_out_far},
 
 		{.name = NULL}
 	}

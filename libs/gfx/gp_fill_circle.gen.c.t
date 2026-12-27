@@ -85,6 +85,15 @@ void gp_fill_circle_raw(gp_pixmap *pixmap, gp_coord xcenter, gp_coord ycenter,
 {
 	GP_CHECK_PIXMAP(pixmap);
 
+	gp_coord min = -r;
+	gp_coord max_x = pixmap->w + r;
+	gp_coord max_y = pixmap->h + r;
+
+	/* Fully outside of the pixmap */
+	if (xcenter < min || xcenter >= max_x ||
+	    ycenter < min || ycenter >= max_y)
+		return;
+
 	GP_FN_PER_PACK_PIXMAP(fill_circle, pixmap, pixmap,
 	                      xcenter, ycenter, r, pixel);
 }
