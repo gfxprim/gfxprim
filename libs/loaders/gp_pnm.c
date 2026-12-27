@@ -303,6 +303,12 @@ out:
 	GP_DEBUG(1, "Have header P%c (%s) %"PRIu32"x%"PRIu32" depth=%"PRIu32,
 	         header->magic, pnm_magic_name(header->magic),
 		 header->w, header->h, header->depth);
+
+	if (!header->w || !header->h) {
+		GP_DEBUG(1, "Invalid image size");
+		return EINVAL;
+	}
+
 	return 0;
 err:
 	GP_DEBUG(1, "Unexpected end of file when reading header");

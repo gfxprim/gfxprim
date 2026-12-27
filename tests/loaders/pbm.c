@@ -171,6 +171,18 @@ const struct tst_suite tst_suite = {
 		 .data = "empty.pbm",
 		 .flags = TST_TMPDIR | TST_CHECK_MALLOC},
 
+		{.name = "PBM Load zero width",
+		 .tst_fn = test_load_fail,
+		 .res_path = "data/pbm/corrupt/zero_width.pbm",
+		 .data = "zero_width.pbm",
+		 .flags = TST_TMPDIR | TST_CHECK_MALLOC},
+
+		{.name = "PBM Load zero height",
+		 .tst_fn = test_load_fail,
+		 .res_path = "data/pbm/corrupt/zero_height.pbm",
+		 .data = "zero_height.pbm",
+		 .flags = TST_TMPDIR | TST_CHECK_MALLOC},
+
 		{.name = "PBM Save Load",
 		 .tst_fn = test_save_load,
 		 .data = &save_load,
