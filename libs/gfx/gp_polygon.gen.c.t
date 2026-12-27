@@ -285,7 +285,7 @@ void gp_fill_polygon_raw(gp_pixmap *pixmap, gp_coord x_off, gp_coord y_off,
 
 	switch (nvert) {
 	case 1:
-		gp_putpixel_raw(pixmap, xy[0]+x_off, xy[1]+y_off, pixel);
+		gp_putpixel_raw_clipped(pixmap, xy[0]+x_off, xy[1]+y_off, pixel);
 		return;
 	case 2:
 		gp_line_raw(pixmap, xy[0]+x_off, xy[1]+y_off, xy[2]+x_off, xy[3]+y_off, pixel);

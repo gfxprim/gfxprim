@@ -500,12 +500,85 @@ struct testcase testcase_sawtooth = {
 	}
 };
 
+/* A single point outside of the pixmap must not be drawn */
+struct testcase testcase_1_edge_left = {
+	.edge_count = 1,
+	.edges = {
+		-1, 1,
+	},
+	.w = 3,
+	.h = 3,
+	.pixmap = {
+		0, 0, 0,
+		0, 0, 0,
+		0, 0, 0,
+	}
+};
+
+struct testcase testcase_1_edge_right = {
+	.edge_count = 1,
+	.edges = {
+		3, 1,
+	},
+	.w = 3,
+	.h = 3,
+	.pixmap = {
+		0, 0, 0,
+		0, 0, 0,
+		0, 0, 0,
+	}
+};
+
+struct testcase testcase_1_edge_above = {
+	.edge_count = 1,
+	.edges = {
+		1, -1,
+	},
+	.w = 3,
+	.h = 3,
+	.pixmap = {
+		0, 0, 0,
+		0, 0, 0,
+		0, 0, 0,
+	}
+};
+
+struct testcase testcase_1_edge_below = {
+	.edge_count = 1,
+	.edges = {
+		1, 3,
+	},
+	.w = 3,
+	.h = 3,
+	.pixmap = {
+		0, 0, 0,
+		0, 0, 0,
+		0, 0, 0,
+	}
+};
+
 const struct tst_suite tst_suite = {
 	.suite_name = "Polygon Testsuite",
 	.tests = {
 		{.name = "1 Edge Polygon",
 		 .tst_fn = test_polygon,
 		 .data = &testcase_1_edge},
+
+		{.name = "1 Edge Polygon outside left",
+		 .tst_fn = test_polygon,
+		 .data = &testcase_1_edge_left},
+
+		{.name = "1 Edge Polygon outside right",
+		 .tst_fn = test_polygon,
+		 .data = &testcase_1_edge_right},
+
+		{.name = "1 Edge Polygon outside above",
+		 .tst_fn = test_polygon,
+		 .data = &testcase_1_edge_above},
+
+		{.name = "1 Edge Polygon outside below",
+		 .tst_fn = test_polygon,
+		 .data = &testcase_1_edge_below},
 
 		{.name = "5 Edges 1px Polygon",
 		.tst_fn = test_polygon,
