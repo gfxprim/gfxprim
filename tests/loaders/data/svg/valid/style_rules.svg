@@ -1,0 +1,26 @@
+<!--
+  Every rect comes out green when the rules are applied right.
+
+  - The specificity is a tuple, an id wins over any number of classes, even
+    when the class rule comes later.
+  - A comment in a style attribute is dropped, the ';' in it does not split
+    the declarations.
+  - An element has one id, a selector with two different ids never matches.
+  - A selector with two ids is skipped even when they are the same.
+  - Of two rules with the same specificity the later one wins.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="8">
+  <style>
+    #i { fill: #0f0 }
+    .a.b.c.d.e.f.g.h.j.k.l { fill: #f00 }
+    #p#q { fill: #f00 }
+    #r#r { fill: #f00 }
+    .m { fill: #f00 }
+    .m { fill: #0f0 }
+  </style>
+  <rect id="i" class="a b c d e f g h j k l" width="8" height="8"/>
+  <rect style="fill:#f00; /* fill:#00f; */ fill:#0f0" x="8" width="8" height="8"/>
+  <rect id="q" fill="#0f0" x="16" width="8" height="8"/>
+  <rect id="r" fill="#0f0" x="24" width="8" height="8"/>
+  <rect class="m" x="32" width="8" height="8"/>
+</svg>

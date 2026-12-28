@@ -1,0 +1,30 @@
+<!--
+  Every rect comes out green when the combinators are matched right.
+
+  - A descendant selector matches through a group in between.
+  - A child selector does not match a grandchild.
+  - A chain of child selectors matches from the root.
+  - The nearest ancestor that matches a compound is not always the one that
+    the rest of the selector matches from, ".x > g rect" has to look past the
+    inner group.
+  - A selector with a sibling combinator is skipped.
+  - The types of all compounds count to the specificity, "g.s rect" wins over
+    the later "rect.t".
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="8">
+  <style>
+    .a rect { fill: #0f0 }
+    .b > rect { fill: #f00 }
+    svg > g.c > rect { fill: #0f0 }
+    .x > g rect { fill: #0f0 }
+    rect + rect { fill: #f00 }
+    g.s rect { fill: #0f0 }
+    rect.t { fill: #f00 }
+  </style>
+  <g class="a"><g><rect width="8" height="8" fill="#f00"/></g></g>
+  <g class="b"><g><rect x="8" width="8" height="8" fill="#0f0"/></g></g>
+  <g class="c"><rect x="16" width="8" height="8" fill="#f00"/></g>
+  <g class="x"><g><g><rect x="24" width="8" height="8" fill="#f00"/></g></g></g>
+  <g><rect x="32" width="8" height="8" fill="#0f0"/><rect x="32" width="8" height="8" fill="#0f0"/></g>
+  <g class="s"><rect class="t" x="40" width="8" height="8"/></g>
+</svg>

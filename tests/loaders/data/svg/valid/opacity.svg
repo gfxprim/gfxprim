@@ -1,0 +1,14 @@
+<!--
+  A group opacity applies to what is in it, a child's own opacity does not
+  replace it and a group at opacity zero hides all of it, however opaque a
+  child says it is.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="8">
+  <g opacity="0.5">
+    <rect width="8" height="8" fill="#f00" opacity="1"/>
+  </g>
+  <g style="opacity:0">
+    <rect x="8" width="8" height="8" style="fill:#f00;opacity:0.74"/>
+  </g>
+  <rect x="16" width="8" height="8" fill="#f00" fill-opacity="0.5"/>
+</svg>

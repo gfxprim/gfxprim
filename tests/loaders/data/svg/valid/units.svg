@@ -1,0 +1,11 @@
+<!--
+  Units are case insensitive, rem is the initial font size and Q is a quarter
+  of a millimeter. A viewport unit is not supported and invalidates the
+  length, so that rect has no width and is not drawn.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="8">
+  <rect width="8PX" height="8" fill="#0f0"/>
+  <rect x="8" width="0.5rem" height="8" fill="#0f0"/>
+  <rect x="16" width="8vw" height="8" fill="#f00"/>
+  <rect x="24" width="8.4667Q" height="8" fill="#0f0"/>
+</svg>

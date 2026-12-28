@@ -1,0 +1,7 @@
+<!--
+  Lengths in percents are relative to the viewport, here the viewBox; the flag
+  of Albania does exactly this to fill its viewBox centered on the origin.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10" viewBox="-10 -5 20 10">
+  <rect x="-50%" y="-50%" width="50%" height="100%" fill="#f00"/>
+</svg>

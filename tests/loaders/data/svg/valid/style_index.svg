@@ -1,0 +1,31 @@
+<!--
+  Every rect comes out green when the rules from different index buckets are
+  applied in the cascade order.
+
+  - Of two class rules the later one wins, whichever class comes first in
+    the class attribute.
+  - A rule indexed by nothing, ending with "*", is ordered with a class rule
+    of the same specificity by the source order, both ways round.
+  - A rule indexed by an id still has to match the rest of its compound.
+  - An id rule wins over a type rule.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="8">
+  <style>
+    .p { fill: #f00 }
+    .q { fill: #0f0 }
+    .e { fill: #f00 }
+    .g * { fill: #0f0 }
+    .g2 * { fill: #f00 }
+    .e2 { fill: #0f0 }
+    #i.j { fill: #0f0 }
+    #i.k { fill: #f00 }
+    rect.m { fill: #f00 }
+    #m { fill: #0f0 }
+  </style>
+  <rect class="q p" width="8" height="8" fill="#f00"/>
+  <rect class="p q" x="8" width="8" height="8" fill="#f00"/>
+  <g class="g"><rect class="e" x="16" width="8" height="8"/></g>
+  <g class="g2"><rect class="e2" x="24" width="8" height="8"/></g>
+  <rect id="i" class="j" x="32" width="8" height="8" fill="#f00"/>
+  <rect id="m" class="m" x="40" width="8" height="8"/>
+</svg>

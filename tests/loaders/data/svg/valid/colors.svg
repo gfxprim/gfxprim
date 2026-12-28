@@ -1,0 +1,13 @@
+<!--
+  The color syntaxes: three and six digit hex, rgb() with integers and with
+  percentages, a named color and currentColor; an unknown color is ignored.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="16" color="#123456">
+  <rect x="0" y="0" width="4" height="4" fill="#f80"/>
+  <rect x="4" y="0" width="4" height="4" fill="#FF8000"/>
+  <rect x="8" y="0" width="4" height="4" fill="rgb(255, 128, 0)"/>
+  <rect x="12" y="0" width="4" height="4" fill="rgb(100%,0%,0%)"/>
+  <rect x="16" y="0" width="4" height="4" fill="steelblue"/>
+  <rect x="20" y="0" width="4" height="4" fill="currentColor"/>
+  <rect x="8" y="8" width="4" height="4" fill="nosuchcolor"/>
+</svg>

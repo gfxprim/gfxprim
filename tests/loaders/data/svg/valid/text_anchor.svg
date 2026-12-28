@@ -1,0 +1,17 @@
+<!--
+  Where text-anchor puts a string relative to its x.
+
+  All three sit on x=60, drawn in a 120 wide image, so which side of the
+  middle the ink falls on is the whole answer.  start runs right from it,
+  end runs left into it, middle straddles it.
+
+  The vocabulary is a mirror of the renderer's own: text-anchor names the end
+  of the string that sits on the point, GP_ALIGN_ names the side of the point
+  the string is drawn on, so start maps to RIGHT and end to LEFT.  Get that
+  backwards and every label in a chart lands on the wrong side of its tick.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="60">
+	<text x="60" y="14" font-size="11" fill="#000000">iiii</text>
+	<text x="60" y="32" font-size="11" fill="#000000" text-anchor="end">iiii</text>
+	<text x="60" y="50" font-size="11" fill="#000000" text-anchor="middle">iiii</text>
+</svg>

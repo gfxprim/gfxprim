@@ -1,0 +1,16 @@
+<!--
+  Text under a viewBox.
+
+  A text shape has no points, so the pass that scales a drawing into its
+  viewBox -- which works by walking each shape's path points -- carries it
+  along only if it also moves the origin and the em size explicitly.  Miss
+  that and text lands at unscaled coordinates, which is wrong on nearly every
+  real drawing, since nearly all of them have a viewBox.
+
+  50x30 of user space drawn at 100x60, so the baseline at y=10 must come out
+  at y=20 and the ink must sit in the lower half of the top third, not the
+  upper.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="60" viewBox="0 0 50 30">
+	<text x="2" y="10" font-size="8" fill="#000000">iiiiii</text>
+</svg>

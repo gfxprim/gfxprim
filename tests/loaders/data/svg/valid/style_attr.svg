@@ -1,0 +1,16 @@
+<!--
+  The style attribute wins over a presentation attribute wherever it stands
+  among the attributes, and over a class and an id rule. An id rule wins over
+  a class rule even when it comes first, and a rule inside @media is skipped.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="8">
+  <style>
+    #b { fill: #00f }
+    .a, .c { fill: #f00 }
+    @media screen { .c { fill: #0f0 } }
+  </style>
+  <rect style="fill:#0f0" fill="#f00" width="8" height="8"/>
+  <rect class="a" id="b" x="8" width="8" height="8"/>
+  <rect class="a" style="fill:#0f0" x="16" width="8" height="8"/>
+  <rect class="c" x="24" width="8" height="8"/>
+</svg>

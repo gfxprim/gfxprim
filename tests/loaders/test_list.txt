@@ -10,6 +10,7 @@ ppm
 pnm
 pcx
 heic
+svg
 zip
 zlib
 io

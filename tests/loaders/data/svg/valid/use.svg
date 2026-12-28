@@ -1,0 +1,20 @@
+<!--
+  A use element with a same-document reference.
+
+  The one path in defs is drawn three times: black where the use says nothing
+  about paint, red where it names a fill the target left unset, and blue --
+  never green -- in the third, because there the target carries a fill of its
+  own and the use's paint must lose to it.
+
+  The 8x8 squares land at 0,0 / 10,0 / 0,10: x and y on a use translate the
+  referenced element, so the copies are not all on top of each other.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20">
+	<defs>
+		<path id="sq" d="M0 0h8v8H0z"/>
+		<path id="blue" fill="#0000ff" d="M0 0h8v8H0z"/>
+	</defs>
+	<use href="#sq"/>
+	<use x="10" href="#sq" fill="#ff0000"/>
+	<use y="10" href="#blue" fill="#00ff00"/>
+</svg>

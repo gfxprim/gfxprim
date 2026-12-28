@@ -1,0 +1,13 @@
+<!--
+  A use whose reference resolves to nothing, in a drawing that has shapes.
+
+  It must simply draw nothing -- the grey bar is the control, and proves the
+  file was rendered at all.  The reason this is worth a test of its own is
+  that the reference is looked for in two places, what was defined for
+  reference and then the canvas, and a search that falls off the end of the
+  second one and restarts at the first never terminates.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20">
+	<path fill="#808080" d="M0 14h20v6H0z"/>
+	<use href="#nothing" fill="#ff0000"/>
+</svg>

@@ -1,0 +1,15 @@
+<!--
+  A gradient is painted as the mean of its ramp, the stops are inherited
+  through href, even from a gradient defined later, and fill-opacity applies to
+  a gradient as it does to a color.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="24" height="8">
+  <rect width="8" height="8" fill="url(#g)"/>
+  <rect x="8" width="8" height="8" fill="url(#h)"/>
+  <rect x="16" width="8" height="8" fill="url(#g)" fill-opacity="0.5"/>
+  <linearGradient id="h" xlink:href="#g" x1="0" x2="1"/>
+  <linearGradient id="g">
+    <stop offset="0" stop-color="#000"/>
+    <stop offset="1" stop-color="#fff"/>
+  </linearGradient>
+</svg>

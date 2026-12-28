@@ -1,0 +1,26 @@
+<!--
+  Light hairlines on a one bit target.
+
+  A grid line is the case: a pixel across, hundreds long, and light grey.
+  Rounded to the nearer of black and white it disappears, and it is too thin
+  to hold a shade by area -- so it is dashed instead, which is the only way
+  one bit can say "light" about a shape with no room to say it by covering
+  less of one.
+
+  The dashes have to come from a pattern with ink in every row AND every
+  column.  Every step of the ordinary ladder that is built from dots has empty
+  rows, and a hairline covers exactly one row of one tile, so with one of
+  those a line is dotted or missing depending on which y it happens to sit at.
+  That is why the lines here are at four different y and x: all four must
+  carry ink, whichever phase of the tile they land on.
+
+  The 1px strokes are #cccccc and dashed.  The 3px one is #808080 and SOLID:
+  a stroke with real width has the room for a pattern, but breaking it reads
+  as damage rather than as shade -- a data curve with half of it missing looks
+  wrong in a way that one drawn too dark does not.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40">
+	<path stroke="#cccccc" stroke-width="1" d="M0 4h40M0 5h40M0 6h40M0 7h40"/>
+	<path stroke="#cccccc" stroke-width="1" d="M4 12v12M5 12v12M6 12v12M7 12v12"/>
+	<path stroke="#808080" stroke-width="3" d="M0 32h40"/>
+</svg>

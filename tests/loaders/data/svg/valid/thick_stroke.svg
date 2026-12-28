@@ -1,0 +1,16 @@
+<!--
+  A thick stroke along a curve.  An outline is traced one segment at a time and
+  a thick line has ends perpendicular to its own direction, so where two
+  segments meet at an angle the outer side of the turn is left with a wedge
+  neither of them covers.  On a flattened curve that is a pixel or two of the
+  background showing through the middle of the stroke, and the finer the
+  flattening the more joints there are to leak through.
+
+  White on red so a leak is unmistakable, and a curve that turns hard enough
+  for the joints to matter.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">
+  <rect x="0" y="0" width="100" height="100" fill="#ff0000"/>
+  <path d="M12,88 C12,18 88,82 88,12" stroke="#ffffff" stroke-width="15"
+        fill="none"/>
+</svg>

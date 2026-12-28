@@ -1,0 +1,31 @@
+<!--
+  Three things a shape painted over another has to do, one band each.
+
+  Top: a fill with no alpha at all must leave what is under it alone.  It used
+  to be painted as a transparent pixel, which cleared it.
+
+  Middle: a half transparent fill must composite with what is under it rather
+  than replace it.
+
+  Bottom: how Inkscape shades -- the same outline drawn again, filled with a
+  gradient running to stop-opacity:0.  Approximated by an end of the ramp it is
+  either a flat opaque slab over the shape or nothing at all; approximated by
+  the mean of the ramp it is the color at half its alpha, which tints.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="24" viewBox="0 0 16 24">
+  <defs>
+    <linearGradient id="fade" gradientUnits="userSpaceOnUse" x1="0" x2="16">
+      <stop offset="0" style="stop-color:#ff0000;stop-opacity:1"/>
+      <stop offset="1" style="stop-color:#ff0000;stop-opacity:0"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="0" y="0" width="16" height="8" fill="#ff0000"/>
+  <rect x="0" y="0" width="16" height="8" fill="#443c30" fill-opacity="0"/>
+
+  <rect x="0" y="8" width="16" height="8" fill="#000000"/>
+  <rect x="0" y="8" width="16" height="8" fill="#ffffff" fill-opacity="0.5"/>
+
+  <rect x="0" y="16" width="16" height="8" fill="#ffffff"/>
+  <rect x="0" y="16" width="16" height="8" fill="url(#fade)"/>
+</svg>

@@ -1,0 +1,20 @@
+<!--
+  An icon: a drawing small enough that no pattern says anything.
+
+  A pattern says how dark something is by how much of it is ink, and that
+  needs enough of it to average.  Every shape in a drawing this size is a few
+  pixels across and there is nothing to average: the sparse steps put down a
+  pixel or two, and even the half step leaves a ring as a cloud of dots with
+  no silhouette in it.  So the colour is rounded, not dithered.
+
+  The judgement is about the DRAWING and not the shape, which is the whole
+  point of it -- deciding per shape means one picture rendered two ways, and a
+  chart whose short bars are solid beside its half grey tall ones is the thing
+  that rules this out.
+
+  One ring in a mid blue.  Rendered small every pixel of it is ink; rendered
+  large the same colour is a pattern, and half of it is not.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+	<path fill="#4a6fa5" d="M8 0a8 8 0 100 16A8 8 0 008 0zm0 3a5 5 0 110 10A5 5 0 018 3z"/>
+</svg>

@@ -1,0 +1,16 @@
+<!--
+  Path data in the forms a drawing program writes it: relative commands,
+  implicit repeats, numbers run together with no separator, shorthand curves
+  that reflect the previous control point and an arc.
+
+  Each shape is an 8x8 square in its own quadrant; the arc is a half circle
+  closed back to its start, so it fills the left half of its quadrant only.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32">
+  <path d="m0 0h8v8h-8z" fill="#f00"/>
+  <path d="M16,0l8,0,0,8-8,0Z" fill="#0f0"/>
+  <path d="M0-0 0 0M0 16h8V24H0z" fill="#00f"/>
+  <path d="M16 16h8v8h-8v-8" fill="#ff0"/>
+  <path d="M28 25a3 3 0 0 0 0 6z" fill="#0ff"/>
+  <path d="M20 26c0 0 0 0 0 0s0 0 0 0q0 0 0 0t0 0" fill="#f0f"/>
+</svg>

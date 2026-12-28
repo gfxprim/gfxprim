@@ -1,0 +1,14 @@
+<!--
+  A use whose target is an ordinary painted shape rather than something in
+  defs, referenced twice.
+
+  The black 6x6 square at 0,0 is the original; the copies are at 7,0 and 0,7.
+  A copy must not keep the id it was copied from: it lands in the same list
+  the search walks, so an id on it would make the search find it and copy it
+  again, without end.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20">
+	<path id="sq" fill="#000000" d="M0 0h6v6H0z"/>
+	<use x="7" href="#sq"/>
+	<use y="7" href="#sq"/>
+</svg>

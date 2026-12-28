@@ -1,0 +1,9 @@
+<!--
+  A paint url() that does not resolve to a gradient falls back to the color
+  that follows it; without a fallback nothing is painted. GTK symbolic icons
+  are drawn with such strokes and fills.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="8">
+  <rect width="8" height="8" fill='url("#nosuch") rgb(0,0,255)'/>
+  <rect x="8" width="8" height="8" fill="url(#nosuch)"/>
+</svg>

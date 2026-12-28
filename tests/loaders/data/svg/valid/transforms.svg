@@ -1,0 +1,11 @@
+<!--
+  Transform lists: a rotation about a point, a translation written with a
+  single argument, a matrix with mixed separators and a list of several
+  transforms applied right to left.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32">
+  <rect width="8" height="4" fill="#f00" transform="rotate(90 4 4)"/>
+  <rect width="8" height="8" fill="#0f0" transform="translate(16)"/>
+  <rect width="4" height="4" fill="#00f" transform="matrix(2,0 0,2 0 16)"/>
+  <rect width="4" height="4" fill="#ff0" transform="translate(16 16) scale(2)"/>
+</svg>

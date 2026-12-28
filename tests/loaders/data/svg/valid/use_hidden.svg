@@ -1,0 +1,13 @@
+<!--
+  A clipPath written outside defs, and a use pointing into it.
+
+  Clipping is not implemented, but a clip path is a silhouette and must never
+  reach the canvas as ink: the children of defs, symbol, clipPath, mask,
+  pattern and marker are all held back alike.  So the red square at 0,0 is
+  invisible while the copy the use makes of it at 10,10 is not -- and that is
+  the whole difference between the two.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20">
+	<clipPath id="cp"><path id="sq" fill="#ff0000" d="M0 0h8v8H0z"/></clipPath>
+	<use x="10" y="10" href="#sq"/>
+</svg>

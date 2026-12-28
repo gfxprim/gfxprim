@@ -1,14 +1,14 @@
 TOPDIR=../..
 include $(TOPDIR)/pre.mk
 
-APPS=loaders
+APPS=loaders svg
 
 CSOURCES=$(shell echo *.c)
 
 LDLIBS=$(shell $(TOPDIR)/gfxprim-config --libs-loaders --libs)
-LDFLAGS=$(shell $(TOPDIR)/gfxprim-config --ldflags)
+LDFLAGS=-L$(TOPDIR)/build/
 
-afl: loaders
+afl: loaders svg
 	./run_afl.sh
 
 include $(TOPDIR)/app.mk

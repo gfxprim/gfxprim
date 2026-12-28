@@ -110,6 +110,13 @@ gp_storage_destroy
 gp_storage_get
 gp_storage_get_by_path
 gp_storage_root
+gp_svg_free
+gp_svg_load
+gp_svg_read
+gp_svg_render
+gp_svg_render_ex
+gp_svg_size
+gp_svg_size_stated
 gp_tiff
 gp_webp
 gp_write_bmp

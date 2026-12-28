@@ -1,0 +1,20 @@
+<!--
+  A <style> element with a class, whose last declaration is followed by the
+  semicolon that ends it.
+
+  A parser that splits the declarations on ';' and trims backwards from each
+  separator can walk off the end of the buffer on the segment after the last
+  one, which ends at the string terminator instead. That is a one byte heap
+  over-read out of any file carrying a <style>.
+
+  The class has to be applied, which is what a wrong trim would also break, and
+  under valgrind this is the file that catches the read.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <style type="text/css">
+    .filled {
+      fill: #ff0000;
+    }
+  </style>
+  <rect class="filled" x="4" y="4" width="8" height="8"/>
+</svg>

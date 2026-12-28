@@ -1,0 +1,17 @@
+<!--
+  A solid black circle, for the edges of it.
+
+  A shape with no pattern must cover exactly the same pixels on a one bit
+  target as it does in full colour: one bit decides how dark a pixel is, never
+  whether the shape reaches it.
+
+  A circle because its spans start at every offset within a byte.  That is
+  what the bug needed: gp_vector_pixel() packed a background colour into the
+  spare bits of the pixel even when neither channel had a pattern to explain
+  them, and gp_hline_raw() met those bits and left a stray pixel two places to
+  the left of any span not starting on a byte boundary -- a bitten edge on
+  every solid shape in every drawing.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+	<circle cx="16" cy="16" r="14" fill="#000000"/>
+</svg>

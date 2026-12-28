@@ -1,0 +1,12 @@
+<!--
+  A viewBox and a width/height that disagree in aspect: a 5x20 drawing asked
+  for at 20x20.
+
+  preserveAspectRatio is absent, and SVG 1.1 7.8 makes that "xMidYMid meet" --
+  scale uniformly to fit, and centre what is left over.  So the black bar is
+  5 wide and 20 tall with transparent margins of 7 and 8 either side of it,
+  not a 20 wide slab anchored to the left edge.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 5 20">
+	<path fill="#000000" d="M0 0h5v20H0z"/>
+</svg>

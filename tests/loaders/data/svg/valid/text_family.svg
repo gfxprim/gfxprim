@@ -1,0 +1,34 @@
+<!--
+  font-family picks a monospace or a proportional face.
+
+  The default family has a monospace and a proportional face, which is all
+  the choice there is, so the family is reduced to that. The first font in
+  the list is what was meant and decides: the monospace generic family, a
+  font with Mono in its name or a well known monospace font is drawn
+  monospace, anything else proportional.
+
+  An i is narrow in a proportional face and as wide as an m in a monospace
+  one, so a string of them measures which face it was drawn with. Eight
+  lines, 16 apart:
+
+  1. no font-family                        proportional
+  2. monospace                             monospace
+  3. 'Courier New', serif                  monospace, the first one decides
+  4. 'DejaVu Sans', monospace              proportional, the first one decides
+  5. Ubuntu Mono                           monospace, by the name
+  6. font-family: sans-serif in style      proportional
+  7. inherited from a group                monospace
+  8. overridden in the group               proportional
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="132">
+	<text x="4" y="14" font-size="11">iiiiii</text>
+	<text x="4" y="30" font-size="11" font-family="monospace">iiiiii</text>
+	<text x="4" y="46" font-size="11" font-family="'Courier New', serif">iiiiii</text>
+	<text x="4" y="62" font-size="11" font-family="'DejaVu Sans', monospace">iiiiii</text>
+	<text x="4" y="78" font-size="11" font-family="Ubuntu Mono">iiiiii</text>
+	<text x="4" y="94" font-size="11" style="font-family: sans-serif">iiiiii</text>
+	<g font-family="monospace">
+		<text x="4" y="110" font-size="11">iiiiii</text>
+		<text x="4" y="126" font-size="11" font-family="serif">iiiiii</text>
+	</g>
+</svg>

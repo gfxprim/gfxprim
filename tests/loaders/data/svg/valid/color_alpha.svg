@@ -1,0 +1,12 @@
+<!--
+  The alpha of a color is multiplied into the opacity: rgba(), the #rgba and
+  #rrggbbaa forms, the slash syntax, and currentColor taking the alpha of the
+  color property.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="8">
+  <rect width="8" height="8" fill="rgba(0,0,0,0)"/>
+  <rect x="8" width="8" height="8" fill="#f008"/>
+  <rect x="16" width="8" height="8" fill="#ff000080"/>
+  <rect x="24" width="8" height="8" fill="rgb(255 0 0 / 50%)"/>
+  <rect x="32" width="8" height="8" color="rgba(0,0,255,0.5)" fill="currentColor"/>
+</svg>
