@@ -76,13 +76,6 @@ static ssize_t zlib_read(gp_io *io, void *buf, size_t size)
 			if (ret < 0)
 				return ret;
 
-			/* The input ended before the end of the deflate stream */
-			if (ret == 0) {
-				GP_DEBUG(1, "Truncated stream");
-				errno = EIO;
-				return -1;
-			}
-
 			if (priv->comp_size)
 				priv->comp_avail -= ret;
 
@@ -114,6 +107,12 @@ static ssize_t zlib_read(gp_io *io, void *buf, size_t size)
 
 			/* The window is allocated by the first inflate() */
 			err = ret == Z_MEM_ERROR ? ENOMEM : EBADMSG;
+
+			/* The input ended before the end of the deflate stream */
+			if (ret == Z_BUF_ERROR && priv->strm.avail_in == 0) {
+				GP_DEBUG(1, "Truncated stream");
+				err = EIO;
+			}
 
 			/* Return what was decoded, the error comes with the next read */
 			if (priv->strm.avail_out != size) {

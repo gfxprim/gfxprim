@@ -4,7 +4,7 @@
  */
 
 /*
- * Seeks in the zlib I/O.
+ * Reads and seeks in the zlib I/O.
  */
 
 #include "../../config.h"
@@ -238,6 +238,97 @@ static int test_seek_fail(void)
 	return TST_PASSED;
 }
 
+/*
+ * Reads a raw deflate stream of a known size, returns the number of bytes read
+ * and stores errno, or zero if the end of the stream was reached.
+ */
+static size_t read_raw(uint8_t *raw, size_t raw_len, size_t read_size, int *err)
+{
+	uint8_t buf[4096];
+	size_t len = 0;
+	gp_io *mem, *io;
+	ssize_t ret;
+
+	*err = ENOMEM;
+
+	mem = gp_io_mem(raw, raw_len, NULL);
+	if (!mem)
+		return 0;
+
+	io = gp_io_zlib(mem, raw_len);
+	if (!io) {
+		gp_io_close(mem);
+		return 0;
+	}
+
+	while ((ret = gp_io_read(io, buf, read_size)) > 0)
+		len += ret;
+
+	*err = ret ? errno : 0;
+
+	gp_io_close(io);
+	gp_io_close(mem);
+
+	return len;
+}
+
+static int check_read_raw(size_t data_len, size_t read_size)
+{
+	struct stream s;
+	size_t raw_len, len;
+	int err, fail = 0;
+
+	if (stream_init(&s, data_len, 1))
+		return 1;
+
+	/* Strip the two bytes of zlib header and four bytes of checksum */
+	raw_len = gp_io_size(s.mem) - 6;
+
+	len = read_raw(s.comp + 2, raw_len, read_size, &err);
+
+	if (err || len != data_len) {
+		tst_msg("Reads of %zu returned %zu bytes expected %zu: %s",
+		        read_size, len, data_len, strerror(err));
+		fail++;
+	}
+
+	/* A truncated stream still has to fail */
+	len = read_raw(s.comp + 2, raw_len / 2, read_size, &err);
+
+	if (err != EIO || !len || len >= data_len) {
+		tst_msg("Reads of %zu from a truncated stream returned %zu bytes: %s",
+		        read_size, len, strerror(err));
+		fail++;
+	}
+
+	stream_free(&s);
+
+	return fail;
+}
+
+/*
+ * The last bytes of the input decode to a long run of data. With small reads
+ * inflate() may consume all input before all data are read, that depends on how
+ * the end of the stream is aligned, so a few different lengths are checked.
+ */
+static int test_read_raw(void)
+{
+	static const size_t read_sizes[] = {1, 7, 100, 511, 4096};
+	size_t data_len;
+	unsigned int i;
+	int fail = 0;
+
+	for (data_len = 20000; data_len < 20300; data_len += 37) {
+		for (i = 0; i < sizeof(read_sizes)/sizeof(*read_sizes); i++)
+			fail += check_read_raw(data_len, read_sizes[i]);
+	}
+
+	if (fail)
+		return TST_FAILED;
+
+	return TST_PASSED;
+}
+
 /* A skip far larger than the stack, inflated through a fixed buffer */
 #define BIG_LEN (64u<<20)
 
@@ -269,6 +360,11 @@ static int test_seek_big(void)
 
 #else
 
+static int test_read_raw(void)
+{
+	return TST_SKIPPED;
+}
+
 static int test_seek(void)
 {
 	return TST_SKIPPED;
@@ -289,6 +385,10 @@ static int test_seek_big(void)
 const struct tst_suite tst_suite = {
 	.suite_name = "zlib",
 	.tests = {
+		{.name = "zlib raw deflate small reads",
+		 .tst_fn = test_read_raw,
+		 .flags = TST_CHECK_MALLOC},
+
 		{.name = "zlib seek",
 		 .tst_fn = test_seek,
 		 .flags = TST_CHECK_MALLOC},
