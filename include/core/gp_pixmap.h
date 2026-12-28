@@ -595,6 +595,18 @@ static inline gp_size gp_pixmap_h(const gp_pixmap *self)
 		return self->h;
 }
 
+/**
+ * @brief Returns the alpha channel mask of the pixmap pixel type.
+ *
+ * @param self A pixmap.
+ * @return The bits of the alpha channel in a pixel, zero if the pixel type
+ *         has no alpha channel.
+ */
+static inline gp_pixel gp_pixmap_alpha_mask(const gp_pixmap *self)
+{
+	return gp_pixel_alpha_mask(self->pixel_type);
+}
+
 /*
  * Compare two pixmaps. Returns true only if all of types, sizes and
  * bitmap data match. Takes transformations into account.
