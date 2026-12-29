@@ -236,6 +236,7 @@ static int zip_next_file(struct zip_priv *priv, gp_pixmap **img,
 	struct zip_local_header header = {.file_name = NULL};
 	int err = 0, res;
 	gp_io *io;
+	off_t end;
 
 	*found = 0;
 
@@ -303,6 +304,8 @@ static int zip_next_file(struct zip_priv *priv, gp_pixmap **img,
 		goto out;
 	break;
 	case COMPRESS_DEFLATE:
+		end = gp_io_tell(priv->io) + header.comp_size;
+
 		io = gp_io_zlib(priv->io, header.comp_size);
 		if (!io) {
 			err = errno;
@@ -317,12 +320,19 @@ static int zip_next_file(struct zip_priv *priv, gp_pixmap **img,
 		*found = !res;
 
 		/*
-		 * We need to finish the Zlib IO for any of:
+		 * We need to get to the end of the record for any of:
 		 *
-		 * - File is not image -> need to get to the end of the record
+		 * - File is not image
+		 * - Only image info was loaded
 		 * - All image data were not consumed by loader (may happen)
+		 *
+		 * If the compressed size is not known, i.e. it's stored after
+		 * the data or does not fit into 32 bits, we have to inflate the
+		 * rest to find the end.
 		 */
-		if (drain(io))
+		if (header.comp_size && header.comp_size != UINT32_MAX)
+			gp_io_seek(priv->io, end, GP_SEEK_SET);
+		else if (drain(io))
 			GP_DEBUG(1, "Failed to read Zlib IO: %s", strerror(errno));
 
 		gp_io_close(io);
