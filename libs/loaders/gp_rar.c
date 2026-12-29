@@ -369,7 +369,7 @@ static void rar_close(gp_container *self)
 	struct rar_priv *priv = GP_CONTAINER_PRIV(self);
 
 	archive_read_free(priv->a);
-	//CLOSE io?
+	gp_io_close(priv->io);
 	free(self);
 }
 
