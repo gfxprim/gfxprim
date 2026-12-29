@@ -562,6 +562,43 @@ static int test_utf_brk_combining(void)
 	return fails ? TST_FAILED : TST_PASSED;
 }
 
+static int test_utf_break_mandatory(void)
+{
+	static const struct {
+		uint32_t cp;
+		bool expected;
+		const char *desc;
+	} cases[] = {
+		{'\n',   1, "line feed"},
+		{'\r',   1, "carriage return"},
+		{'\v',   1, "vertical tab"},
+		{'\f',   1, "form feed"},
+		{0x0085, 1, "next line"},
+		{0x2028, 1, "line separator"},
+		{0x2029, 1, "paragraph separator"},
+		{0,      0, "end of a string"},
+		{'\t',   0, "tab"},
+		{' ',    0, "space"},
+		{'-',    0, "hyphen"},
+		{'a',    0, "letter"},
+		{0x200b, 0, "zero width space"},
+		{0x4e00, 0, "ideograph"},
+	};
+	unsigned int i, fails = 0;
+
+	for (i = 0; i < GP_ARRAY_SIZE(cases); i++) {
+		bool got = gp_utf_break_mandatory(cases[i].cp);
+
+		if (got != cases[i].expected) {
+			tst_msg("gp_utf_break_mandatory(0x%04x) returned %d, expected %d [%s]",
+			        cases[i].cp, got, cases[i].expected, cases[i].desc);
+			fails++;
+		}
+	}
+
+	return fails ? TST_FAILED : TST_PASSED;
+}
+
 static int test_utf_break(void)
 {
 	static const struct {
@@ -755,6 +792,9 @@ const struct tst_suite tst_suite = {
 
 		{.name = "gp_utf_break()",
 		 .tst_fn = test_utf_break},
+
+		{.name = "gp_utf_break_mandatory()",
+		 .tst_fn = test_utf_break_mandatory},
 
 		{.name = "gp_utf_punct_type()",
 		 .tst_fn = test_utf_punct_type},

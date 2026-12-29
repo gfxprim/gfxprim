@@ -437,6 +437,19 @@ enum gp_utf_brk {
 enum gp_utf_brk gp_utf_break(uint32_t prev, uint32_t next);
 
 /**
+ * @brief Returns true if a line must be broken after a codepoint.
+ *
+ * These are the hard line breaks, e.g. '\n' or U+2028 line separator, for
+ * which gp_utf_break() returns GP_UTF_BRK_MANDATORY regardless of the next
+ * codepoint. The only exception is a '\r' followed by a '\n', where the line
+ * is broken after the '\n'.
+ *
+ * @param ch A Unicode codepoint.
+ * @return True if ch is a hard line break.
+ */
+bool gp_utf_break_mandatory(uint32_t ch);
+
+/**
  * @brief Returns true if a codepoint is a combining mark for line breaking.
  *
  * Combining marks, e.g. accents, are kept with the preceding character and

@@ -412,6 +412,7 @@ gp_utf8_strlen
 gp_utf8_valid
 gp_utf8_valid_chsz
 gp_utf_break
+gp_utf_break_mandatory
 gp_utf_brk_combining
 gp_utf_fallback
 gp_utf_is_letter

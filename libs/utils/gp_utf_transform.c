@@ -345,6 +345,11 @@ enum gp_utf_brk gp_utf_break(uint32_t prev, uint32_t next)
 	return GP_UTF_BRK_ALLOWED;
 }
 
+bool gp_utf_break_mandatory(uint32_t ch)
+{
+	return brk_in(lb_class(ch), HARD);
+}
+
 bool gp_utf_brk_combining(uint32_t ch)
 {
 	return lb_class(ch) == GP_UTF_LB_CM;
