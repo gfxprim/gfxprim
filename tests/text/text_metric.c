@@ -560,6 +560,42 @@ static int ft_advance_additive(void)
 	return with_ft_face(advance_additive);
 }
 
+/*
+ * The line gap is whole extra rows: zero for a font that declares none at any
+ * style, and every row of it multiplied and spaced like any other.
+ */
+static int line_gap_scales(void)
+{
+	unsigned int s, failed = 0;
+
+	init_styles();
+
+	for (s = 0; s < style_cnt; s++) {
+		gp_font_face gapped = *styles[s].font;
+		gp_text_style st = styles[s];
+		gp_size exp;
+
+		if (gp_text_line_gap(&styles[s]) != gp_font_line_gap(styles[s].font) *
+		    (styles[s].pixel_ymul + styles[s].pixel_yspace)) {
+			tst_msg("style %u: line gap %u", s,
+			        gp_text_line_gap(&styles[s]));
+			failed++;
+		}
+
+		gapped.line_gap = 3;
+		st.font = &gapped;
+		exp = 3 * (st.pixel_ymul + st.pixel_yspace);
+
+		if (gp_text_line_gap(&st) != exp) {
+			tst_msg("style %u: gap 3 gives %u expected %u", s,
+			        gp_text_line_gap(&st), exp);
+			failed++;
+		}
+	}
+
+	return failed ? TST_FAILED : TST_PASSED;
+}
+
 const struct tst_suite tst_suite = {
 	.suite_name = "Text metric testsuite",
 	.tests = {
@@ -597,6 +633,9 @@ const struct tst_suite tst_suite = {
 		{.name = "zero advance",
 		 .tst_fn = zero_advance,
 		 .flags = TST_CHECK_MALLOC},
+
+		{.name = "line gap scales with the style",
+		 .tst_fn = line_gap_scales},
 
 		{.name = "FreeType advance is additive",
 		 .tst_fn = ft_advance_additive},
