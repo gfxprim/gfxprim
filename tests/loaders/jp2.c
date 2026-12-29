@@ -8,6 +8,7 @@
  * implemented in pixmap_gen.h.
  */
 
+#include <stdlib.h>
 #include <string.h>
 #include <errno.h>
 #include <math.h>
@@ -51,6 +52,80 @@ static int test_load_jp2(struct jp2_test *t)
 	return ret;
 }
 
+struct jp2_hint_test {
+	const char *img;
+	/* Image size */
+	gp_size img_w;
+	gp_size img_h;
+	gp_size hint_w;
+	gp_size hint_h;
+	/* Expected pixmap size */
+	gp_size w;
+	gp_size h;
+};
+
+static int test_load_jp2_hint(struct jp2_hint_test *t)
+{
+	/* Colors in the image quarters */
+	static const uint8_t quarters[4][3] = {
+		{200, 40, 90}, {20, 220, 60}, {30, 70, 210}, {240, 230, 20}
+	};
+	gp_image_info image_info = {.hint_w = t->hint_w, .hint_h = t->hint_h};
+	gp_pixmap *img = NULL;
+	int i, ret = TST_PASSED;
+
+	if (gp_load_image_ex(t->img, &img, &image_info, NULL)) {
+		if (errno == ENOSYS) {
+			tst_msg("Not Implemented");
+			return TST_SKIPPED;
+		}
+
+		tst_msg("Got %s", strerror(errno));
+		return TST_FAILED;
+	}
+
+	if (image_info.w != t->img_w || image_info.h != t->img_h) {
+		tst_msg("Wrong image info size %ux%u expected %ux%u",
+		        image_info.w, image_info.h, t->img_w, t->img_h);
+		ret = TST_FAILED;
+	}
+
+	if (img->w != t->w || img->h != t->h) {
+		tst_msg("Wrong pixmap size %ux%u expected %ux%u",
+		        img->w, img->h, t->w, t->h);
+		ret = TST_FAILED;
+		goto end;
+	}
+
+	for (i = 0; i < 4; i++) {
+		gp_coord x = (i % 2 ? 3 : 1) * img->w / 4;
+		gp_coord y = (i / 2 ? 3 : 1) * img->h / 4;
+		gp_pixel p = gp_getpixel_raw(img, x, y);
+		int r = GP_PIXEL_GET_R_RGB888(p);
+		int g = GP_PIXEL_GET_G_RGB888(p);
+		int b = GP_PIXEL_GET_B_RGB888(p);
+
+		if (abs(r - quarters[i][0]) > 6 || abs(g - quarters[i][1]) > 6 ||
+		    abs(b - quarters[i][2]) > 6) {
+			tst_msg("Wrong color %i,%i,%i at %ix%i expected %i,%i,%i",
+			        r, g, b, x, y,
+			        quarters[i][0], quarters[i][1], quarters[i][2]);
+			ret = TST_FAILED;
+		}
+	}
+
+end:
+	gp_pixmap_free(img);
+	return ret;
+}
+
+#define JP2_HINT_TEST(tname, ...) \
+	{.name = "JP2 size hint " tname, \
+	 .tst_fn = test_load_jp2_hint, \
+	 .res_path = "data/jp2/valid/", \
+	 .data = &(struct jp2_hint_test){__VA_ARGS__}, \
+	 .flags = TST_TMPDIR | TST_CHECK_MALLOC}
+
 #define JP2_TEST(tname, img, ptype, exp) \
 	{.name = tname, \
 	 .tst_fn = test_load_jp2, \
@@ -69,6 +144,23 @@ const struct tst_suite tst_suite = {
 		JP2_TEST("JP2 Gray 4bit", "gray4.jp2", GP_PIXEL_G8, exp_gray4),
 		JP2_TEST("JP2 sYCC", "sycc.jp2", GP_PIXEL_RGB888, exp_sycc),
 		JP2_TEST("JP2 CMYK", "cmyk.jp2", GP_PIXEL_CMYK8888, exp_cmyk),
+		JP2_HINT_TEST("none", "hint.jp2", 99, 75, 0, 0, 99, 75),
+		JP2_HINT_TEST("full size", "hint.jp2", 99, 75, 99, 75, 99, 75),
+		JP2_HINT_TEST("larger", "hint.jp2", 99, 75, 200, 200, 99, 75),
+		JP2_HINT_TEST("above 1/2", "hint.jp2", 99, 75, 51, 38, 99, 75),
+		JP2_HINT_TEST("1/2", "hint.jp2", 99, 75, 50, 38, 50, 38),
+		JP2_HINT_TEST("1/4", "hint.jp2", 99, 75, 25, 19, 25, 19),
+		JP2_HINT_TEST("1/8", "hint.jp2", 99, 75, 13, 10, 13, 10),
+		JP2_HINT_TEST("smallest resolution", "hint.jp2", 99, 75, 1, 1, 13, 10),
+		JP2_HINT_TEST("width only", "hint.jp2", 99, 75, 25, 0, 25, 19),
+		JP2_HINT_TEST("height only", "hint.jp2", 99, 75, 0, 38, 50, 38),
+		JP2_HINT_TEST("codestream", "hint.j2k", 99, 75, 25, 19, 25, 19),
+		JP2_HINT_TEST("single resolution", "hint_1res.jp2", 99, 75, 25, 19, 99, 75),
+		JP2_HINT_TEST("offset above 1/2", "hint_offset.jp2", 99, 75, 50, 37, 99, 75),
+		JP2_HINT_TEST("offset 1/2", "hint_offset.jp2", 99, 75, 49, 37, 49, 37),
+		JP2_HINT_TEST("subsampled full size", "hint_420.jp2", 100, 76, 0, 0, 100, 76),
+		JP2_HINT_TEST("subsampled 1/4", "hint_420.jp2", 100, 76, 25, 19, 25, 19),
+		JP2_HINT_TEST("palette", "hint_palette.jp2", 99, 75, 25, 19, 99, 75),
 		{.name = NULL},
 	}
 };

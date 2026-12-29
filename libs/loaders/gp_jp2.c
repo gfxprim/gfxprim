@@ -317,6 +317,66 @@ static gp_pixel_type pixel_type(const opj_image_t *img, enum jp2_layout *layout)
 	}
 }
 
+/*
+ * Images with a palette have only one component, the index, until they are
+ * decoded and smaller resolutions are averages of the indexes.
+ */
+static int may_have_palette(const opj_image_t *img)
+{
+	return img->numcomps < 3 && img->color_space != OPJ_CLRSPC_GRAY;
+}
+
+static int size_fits(const opj_image_t *img, const gp_image_info *image_info)
+{
+	unsigned int i;
+
+	for (i = 0; i < img->numcomps; i++) {
+		if (!img->comps[i].w || !img->comps[i].h)
+			return 0;
+	}
+
+	/* The pixmap has the size of the first component */
+	return img->comps[0].w >= image_info->hint_w &&
+	       img->comps[0].h >= image_info->hint_h;
+}
+
+/*
+ * The image is stored as a pyramid of resolutions, each half of the size of
+ * the previous one, pick the smallest one that is large enough.
+ */
+static int set_resolution(opj_codec_t *codec, opj_image_t *img,
+                          const gp_image_info *image_info)
+{
+	opj_codestream_info_v2_t *info = opj_get_cstr_info(codec);
+	unsigned int i, factor = 32;
+
+	if (!info)
+		return 0;
+
+	/* The smallest resolution has to be decoded */
+	for (i = 0; i < info->nbcomps && info->m_default_tile_info.tccp_info; i++)
+		factor = GP_MIN(factor, info->m_default_tile_info.tccp_info[i].numresolutions - 1);
+
+	if (!i)
+		factor = 0;
+
+	opj_destroy_cstr_info(&info);
+
+	for (;; factor--) {
+		/* Setting the area to the whole image updates the component sizes */
+		if (!opj_set_decoded_resolution_factor(codec, factor) ||
+		    !opj_set_decode_area(codec, img, 0, 0, 0, 0))
+			return 1;
+
+		if (!factor || size_fits(img, image_info))
+			break;
+	}
+
+	GP_DEBUG(1, "Discarding %u resolutions", factor);
+
+	return 0;
+}
+
 int gp_read_jp2_ex(gp_io *io, gp_pixmap **rimg, gp_image_info *image_info,
                    gp_progress_cb *callback)
 {
@@ -332,6 +392,7 @@ int gp_read_jp2_ex(gp_io *io, gp_pixmap **rimg, gp_image_info *image_info,
 	off_t size;
 	unsigned int i;
 	int err = 0, ret = 1;
+	int use_hint = rimg && image_info && (image_info->hint_w || image_info->hint_h);
 
 	gp_image_info_clear(image_info);
 
@@ -409,6 +470,13 @@ int gp_read_jp2_ex(gp_io *io, gp_pixmap **rimg, gp_image_info *image_info,
 
 	if (!rimg) {
 		ret = 0;
+		goto err3;
+	}
+
+	if (use_hint && !may_have_palette(img) &&
+	    set_resolution(codec, img, image_info)) {
+		GP_DEBUG(1, "Failed to set resolution");
+		err = EINVAL;
 		goto err3;
 	}
 
