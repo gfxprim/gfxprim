@@ -43,6 +43,77 @@ static int test_load_jpg(const char *path)
 	return TST_PASSED;
 }
 
+struct hint_testcase {
+	const char *path;
+	gp_size hint_w;
+	gp_size hint_h;
+	/* Expected pixmap size, the images are 100x100 */
+	gp_size w;
+	gp_size h;
+};
+
+static int test_load_jpg_hint(struct hint_testcase *test)
+{
+	gp_image_info image_info = {
+		.hint_w = test->hint_w,
+		.hint_h = test->hint_h,
+	};
+	gp_pixmap *img = NULL;
+	int ret = TST_PASSED;
+	gp_coord x, y;
+
+	if (gp_load_image_ex(test->path, &img, &image_info, NULL)) {
+		if (errno == ENOSYS) {
+			tst_msg("Not Implemented");
+			return TST_SKIPPED;
+		}
+
+		tst_msg("Got %s", strerror(errno));
+		return TST_FAILED;
+	}
+
+	if (image_info.w != 100 || image_info.h != 100) {
+		tst_msg("Wrong image info size %ux%u expected 100x100",
+		        image_info.w, image_info.h);
+		ret = TST_FAILED;
+	}
+
+	if (gp_pixmap_w(img) != test->w || gp_pixmap_h(img) != test->h) {
+		tst_msg("Wrong pixmap size %ux%u expected %ux%u",
+		        gp_pixmap_w(img), gp_pixmap_h(img), test->w, test->h);
+		ret = TST_FAILED;
+		goto end;
+	}
+
+	/* The images are filled with a single color */
+	gp_pixel first = gp_getpixel_raw(img, 0, 0);
+
+	for (y = 0; y < (gp_coord)img->h; y++) {
+		for (x = 0; x < (gp_coord)img->w; x++) {
+			gp_pixel p = gp_getpixel_raw(img, x, y);
+
+			if (p != first) {
+				tst_msg("Wrong pixel %08x at %ix%i expected %08x",
+				        p, x, y, first);
+				ret = TST_FAILED;
+				goto end;
+			}
+		}
+	}
+
+	if (img->pixel_type == GP_PIXEL_BGR888 &&
+	    (GP_PIXEL_GET_R_BGR888(first) < 0xfa ||
+	     GP_PIXEL_GET_G_BGR888(first) > 0x05 ||
+	     GP_PIXEL_GET_B_BGR888(first) > 0x05)) {
+		tst_msg("Wrong color %06x expected red", first);
+		ret = TST_FAILED;
+	}
+
+end:
+	gp_pixmap_free(img);
+	return ret;
+}
+
 struct corr_testcase {
 	const char *path;
 	int null_storage;
@@ -462,6 +533,166 @@ const struct tst_suite tst_suite = {
 		 .tst_fn = test_load_jpg,
 		 .res_path = "data/jpeg/valid/100x100-cmyk-red.jpeg",
 		 .data = "100x100-cmyk-red.jpeg",
+		 .flags = TST_TMPDIR | TST_CHECK_MALLOC},
+
+		{.name = "JPEG Load size hint 100x100",
+		 .tst_fn = test_load_jpg_hint,
+		 .res_path = "data/jpeg/valid/100x100-red.jpeg",
+		 .data = &(struct hint_testcase) {
+			.path = "100x100-red.jpeg",
+			.hint_w = 100, .hint_h = 100,
+			.w = 100, .h = 100,
+		 },
+		 .flags = TST_TMPDIR | TST_CHECK_MALLOC},
+
+		{.name = "JPEG Load size hint 200x200",
+		 .tst_fn = test_load_jpg_hint,
+		 .res_path = "data/jpeg/valid/100x100-red.jpeg",
+		 .data = &(struct hint_testcase) {
+			.path = "100x100-red.jpeg",
+			.hint_w = 200, .hint_h = 200,
+			.w = 100, .h = 100,
+		 },
+		 .flags = TST_TMPDIR | TST_CHECK_MALLOC},
+
+		{.name = "JPEG Load size hint 51x51",
+		 .tst_fn = test_load_jpg_hint,
+		 .res_path = "data/jpeg/valid/100x100-red.jpeg",
+		 .data = &(struct hint_testcase) {
+			.path = "100x100-red.jpeg",
+			.hint_w = 51, .hint_h = 51,
+			.w = 100, .h = 100,
+		 },
+		 .flags = TST_TMPDIR | TST_CHECK_MALLOC},
+
+		{.name = "JPEG Load size hint 50x50",
+		 .tst_fn = test_load_jpg_hint,
+		 .res_path = "data/jpeg/valid/100x100-red.jpeg",
+		 .data = &(struct hint_testcase) {
+			.path = "100x100-red.jpeg",
+			.hint_w = 50, .hint_h = 50,
+			.w = 50, .h = 50,
+		 },
+		 .flags = TST_TMPDIR | TST_CHECK_MALLOC},
+
+		{.name = "JPEG Load size hint 26x26",
+		 .tst_fn = test_load_jpg_hint,
+		 .res_path = "data/jpeg/valid/100x100-red.jpeg",
+		 .data = &(struct hint_testcase) {
+			.path = "100x100-red.jpeg",
+			.hint_w = 26, .hint_h = 26,
+			.w = 50, .h = 50,
+		 },
+		 .flags = TST_TMPDIR | TST_CHECK_MALLOC},
+
+		{.name = "JPEG Load size hint 25x25",
+		 .tst_fn = test_load_jpg_hint,
+		 .res_path = "data/jpeg/valid/100x100-red.jpeg",
+		 .data = &(struct hint_testcase) {
+			.path = "100x100-red.jpeg",
+			.hint_w = 25, .hint_h = 25,
+			.w = 25, .h = 25,
+		 },
+		 .flags = TST_TMPDIR | TST_CHECK_MALLOC},
+
+		{.name = "JPEG Load size hint 14x14",
+		 .tst_fn = test_load_jpg_hint,
+		 .res_path = "data/jpeg/valid/100x100-red.jpeg",
+		 .data = &(struct hint_testcase) {
+			.path = "100x100-red.jpeg",
+			.hint_w = 14, .hint_h = 14,
+			.w = 25, .h = 25,
+		 },
+		 .flags = TST_TMPDIR | TST_CHECK_MALLOC},
+
+		{.name = "JPEG Load size hint 13x13",
+		 .tst_fn = test_load_jpg_hint,
+		 .res_path = "data/jpeg/valid/100x100-red.jpeg",
+		 .data = &(struct hint_testcase) {
+			.path = "100x100-red.jpeg",
+			.hint_w = 13, .hint_h = 13,
+			.w = 13, .h = 13,
+		 },
+		 .flags = TST_TMPDIR | TST_CHECK_MALLOC},
+
+		{.name = "JPEG Load size hint 1x1",
+		 .tst_fn = test_load_jpg_hint,
+		 .res_path = "data/jpeg/valid/100x100-red.jpeg",
+		 .data = &(struct hint_testcase) {
+			.path = "100x100-red.jpeg",
+			.hint_w = 1, .hint_h = 1,
+			.w = 13, .h = 13,
+		 },
+		 .flags = TST_TMPDIR | TST_CHECK_MALLOC},
+
+		{.name = "JPEG Load size hint 50x10",
+		 .tst_fn = test_load_jpg_hint,
+		 .res_path = "data/jpeg/valid/100x100-red.jpeg",
+		 .data = &(struct hint_testcase) {
+			.path = "100x100-red.jpeg",
+			.hint_w = 50, .hint_h = 10,
+			.w = 50, .h = 50,
+		 },
+		 .flags = TST_TMPDIR | TST_CHECK_MALLOC},
+
+		{.name = "JPEG Load size hint 10x50",
+		 .tst_fn = test_load_jpg_hint,
+		 .res_path = "data/jpeg/valid/100x100-red.jpeg",
+		 .data = &(struct hint_testcase) {
+			.path = "100x100-red.jpeg",
+			.hint_w = 10, .hint_h = 50,
+			.w = 50, .h = 50,
+		 },
+		 .flags = TST_TMPDIR | TST_CHECK_MALLOC},
+
+		{.name = "JPEG Load size hint 25x0",
+		 .tst_fn = test_load_jpg_hint,
+		 .res_path = "data/jpeg/valid/100x100-red.jpeg",
+		 .data = &(struct hint_testcase) {
+			.path = "100x100-red.jpeg",
+			.hint_w = 25, .hint_h = 0,
+			.w = 25, .h = 25,
+		 },
+		 .flags = TST_TMPDIR | TST_CHECK_MALLOC},
+
+		{.name = "JPEG Load size hint 0x50",
+		 .tst_fn = test_load_jpg_hint,
+		 .res_path = "data/jpeg/valid/100x100-red.jpeg",
+		 .data = &(struct hint_testcase) {
+			.path = "100x100-red.jpeg",
+			.hint_w = 0, .hint_h = 50,
+			.w = 50, .h = 50,
+		 },
+		 .flags = TST_TMPDIR | TST_CHECK_MALLOC},
+
+		{.name = "JPEG Load size hint 50x50 CMYK",
+		 .tst_fn = test_load_jpg_hint,
+		 .res_path = "data/jpeg/valid/100x100-cmyk-red.jpeg",
+		 .data = &(struct hint_testcase) {
+			.path = "100x100-cmyk-red.jpeg",
+			.hint_w = 50, .hint_h = 50,
+			.w = 50, .h = 50,
+		 },
+		 .flags = TST_TMPDIR | TST_CHECK_MALLOC},
+
+		{.name = "JPEG Load size hint 1x1 CMYK",
+		 .tst_fn = test_load_jpg_hint,
+		 .res_path = "data/jpeg/valid/100x100-cmyk-red.jpeg",
+		 .data = &(struct hint_testcase) {
+			.path = "100x100-cmyk-red.jpeg",
+			.hint_w = 1, .hint_h = 1,
+			.w = 13, .h = 13,
+		 },
+		 .flags = TST_TMPDIR | TST_CHECK_MALLOC},
+
+		{.name = "JPEG Load size hint 1x1 grayscale",
+		 .tst_fn = test_load_jpg_hint,
+		 .res_path = "data/jpeg/valid/100x100-grayscale-white.jpeg",
+		 .data = &(struct hint_testcase) {
+			.path = "100x100-grayscale-white.jpeg",
+			.hint_w = 1, .hint_h = 1,
+			.w = 13, .h = 13,
+		 },
 		 .flags = TST_TMPDIR | TST_CHECK_MALLOC},
 
 		{.name = "JPEG Load with trailing data (memory)",

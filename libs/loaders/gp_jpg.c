@@ -316,6 +316,38 @@ static void save_jpg_markers(struct jpeg_decompress_struct *cinfo)
 	jpeg_save_markers(cinfo, JPEG_APP0 + 2, 0xffff);
 }
 
+/*
+ * Sets the smallest of the 1/1, 1/2, 1/4 and 1/8 scales whose output is not
+ * smaller than the size hint.
+ *
+ * These are the only scales supported by all libjpeg versions.
+ */
+static void set_scale(struct jpeg_decompress_struct *cinfo,
+                      const gp_image_info *image_info)
+{
+	cinfo->scale_num = 1;
+	cinfo->scale_denom = 1;
+
+	if (image_info && (image_info->hint_w || image_info->hint_h))
+		cinfo->scale_denom = 8;
+
+	for (;;) {
+		jpeg_calc_output_dimensions(cinfo);
+
+		if (cinfo->scale_denom == 1)
+			break;
+
+		if (cinfo->output_width >= image_info->hint_w &&
+		    cinfo->output_height >= image_info->hint_h)
+			break;
+
+		cinfo->scale_denom /= 2;
+	}
+
+	GP_DEBUG(1, "Loading at 1/%u scale size %ux%u", cinfo->scale_denom,
+	         cinfo->output_width, cinfo->output_height);
+}
+
 int gp_read_jpg_ex(gp_io *io, gp_pixmap **img,
 		 gp_image_info *image_info, gp_progress_cb *callback)
 {
@@ -381,7 +413,9 @@ int gp_read_jpg_ex(gp_io *io, gp_pixmap **img,
 		goto err1;
 	}
 
-	ret = gp_pixmap_alloc(cinfo.image_width, cinfo.image_height,
+	set_scale(&cinfo, image_info);
+
+	ret = gp_pixmap_alloc(cinfo.output_width, cinfo.output_height,
 			      pixel_type);
 
 	if (!ret) {
