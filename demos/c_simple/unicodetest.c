@@ -35,6 +35,7 @@ static struct codepage codepages[] = {
 	{.name = "Cyrilic", .first = 0x400, .last = 0x45f},
 	{.name = "Punctuation", .first = 0x2018, .last = 0x2037},
 	{.name = "Subscript and Superscript", .first = 0x2070, .last = 0x208e},
+	{.name = "Currency Symbols", .first = 0x20a0, .last = 0x20cf},
 	{.name = "Arrows", .first = 0x2190, .last = 0x21ff},
 	{.name = "Box", .first = 0x2500, .last = 0x257f},
 	{.name = "Geometric Shapes", .first = 0x25a0, .last = 0x25ff},

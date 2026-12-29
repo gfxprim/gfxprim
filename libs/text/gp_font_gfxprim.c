@@ -642,6 +642,33 @@ static uint8_t font_glyphs[] = {
 	/* 0x45f 'џ' mono | regular */
 	 7,  9,  0,  7,  8,
 	0x82, 0x82, 0x82, 0x82, 0x82, 0x82, 0xfe, 0x10, 0x10, 0x00, 0x00,
+	/* 0x20a9 '₩' mono | regular */
+	 7,  9,  0,  9,  8,
+	0x82, 0x82, 0xfe, 0x82, 0x82, 0x92, 0x92, 0xaa, 0x44, 0x00, 0x00,
+	/* 0x20aa '₪' mono | regular */
+	 7,  9,  0,  9,  8,
+	0xfa, 0x8a, 0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0xa2, 0xbe, 0x00, 0x00,
+	/* 0x20ab '₫' mono | regular */
+	 7, 11,  0,  9,  8,
+	0x04, 0x1e, 0x04, 0x7c, 0x84, 0x84, 0x84, 0x84, 0x7c, 0x00, 0x7c,
+	/* 0x20ac '€' mono | regular */
+	 7,  9,  0,  9,  8,
+	0x3c, 0x42, 0x40, 0xf8, 0x40, 0xf8, 0x40, 0x42, 0x3c, 0x00, 0x00,
+	/* 0x20b4 '₴' mono | regular */
+	 7,  9,  0,  9,  8,
+	0x7c, 0x82, 0x02, 0xfe, 0x10, 0xfe, 0x80, 0x82, 0x7c, 0x00, 0x00,
+	/* 0x20b9 '₹' mono | regular */
+	 7,  9,  0,  9,  8,
+	0xfe, 0x04, 0xfe, 0x04, 0xf8, 0x40, 0x20, 0x10, 0x0c, 0x00, 0x00,
+	/* 0x20ba '₺' mono | regular */
+	 6,  9,  1,  9,  8,
+	0x40, 0x40, 0x40, 0x70, 0xc0, 0x70, 0xc4, 0x44, 0x78, 0x00, 0x00,
+	/* 0x20bd '₽' mono | regular */
+	 7,  9,  0,  9,  8,
+	0x7c, 0x42, 0x42, 0x42, 0x42, 0xfc, 0x40, 0xf8, 0x40, 0x00, 0x00,
+	/* 0x20bf '₿' mono | regular */
+	 7,  9,  0,  9,  8,
+	0x28, 0xfc, 0x82, 0x82, 0xfc, 0x82, 0x82, 0xfc, 0x28, 0x00, 0x00,
 	/* ' ' regular | bold */
 	 0,  0,  0,  0,  7,
 	0x00, 0x00, 0x00,
@@ -1593,6 +1620,33 @@ static uint8_t font_glyphs[] = {
 	/* 0x45f 'џ' bold-mono | bold */
 	 7,  9,  0,  7,  8,
 	0xc6, 0xc6, 0xc6, 0xc6, 0xc6, 0xc6, 0xfe, 0x10, 0x10, 0x00, 0x00,
+	/* 0x20a9 '₩' bold-mono | bold */
+	 7,  9,  0,  9,  8,
+	0xc6, 0xc6, 0xfe, 0xc6, 0xc6, 0xd6, 0xd6, 0xfe, 0x6c, 0x00, 0x00,
+	/* 0x20aa '₪' bold-mono | bold */
+	 7,  9,  0,  9,  8,
+	0xfa, 0xfa, 0x8a, 0xaa, 0xaa, 0xaa, 0xa2, 0xbe, 0xbe, 0x00, 0x00,
+	/* 0x20ab '₫' bold-mono | bold */
+	 8, 11,  0,  9,  8,
+	0x06, 0x1f, 0x06, 0x7e, 0xc6, 0xc6, 0xc6, 0xc6, 0x7e, 0x00, 0x7e,
+	/* 0x20ac '€' bold-mono | bold */
+	 8,  9,  0,  9,  8,
+	0x3e, 0x63, 0x60, 0xfc, 0x60, 0xfc, 0x60, 0x63, 0x3e, 0x00, 0x00,
+	/* 0x20b4 '₴' bold-mono | bold */
+	 8,  9,  0,  9,  8,
+	0x7e, 0xc3, 0x03, 0xff, 0x18, 0xff, 0xc0, 0xc3, 0x7e, 0x00, 0x00,
+	/* 0x20b9 '₹' bold-mono | bold */
+	 8,  9,  0,  9,  8,
+	0xff, 0x06, 0xff, 0x06, 0xfc, 0x60, 0x30, 0x18, 0x0e, 0x00, 0x00,
+	/* 0x20ba '₺' bold-mono | bold */
+	 7,  9,  1,  9,  8,
+	0x60, 0x60, 0x60, 0x78, 0xe0, 0x78, 0xe6, 0x66, 0x7c, 0x00, 0x00,
+	/* 0x20bd '₽' bold-mono | bold */
+	 8,  9,  0,  9,  8,
+	0x7e, 0x63, 0x63, 0x63, 0x63, 0xfe, 0x60, 0xfc, 0x60, 0x00, 0x00,
+	/* 0x20bf '₿' bold-mono | bold */
+	 8,  9,  0,  9,  8,
+	0x24, 0xfe, 0xc3, 0xc3, 0xfe, 0xc3, 0xc3, 0xfe, 0x24, 0x00, 0x00,
 	/* '!' bold */
 	 2,  9,  1,  9,  5,
 	0xc0, 0xc0, 0xc0, 0xc0, 0xc0, 0xc0, 0xc0, 0x00, 0xc0, 0x00, 0x00,
@@ -1812,37 +1866,43 @@ static gp_glyph_offset font_cyrilic_offsets[] = {
 	    0x0430,     0x0b2c,     0x0b38,     0x0b44,     0x0b54,     0x0b64,     0x0b74,     0x0b84,
 };
 
+static gp_glyph_offset font_currency_offsets[] = {
+	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
+	GP_NOGLYPH,     0x0b94,     0x0ba4,     0x0bb4,     0x0bc4, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
+	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,     0x0bd4, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
+	GP_NOGLYPH,     0x0be4,     0x0bf4, GP_NOGLYPH, GP_NOGLYPH,     0x0c04, GP_NOGLYPH,     0x0c14,
+	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
+	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
+};
+
 static gp_glyph_offset font_regular_offsets[] = {
-	    0x0b94,     0x0b9c,     0x0018,     0x0bac,     0x0030,     0x0040,     0x0050,     0x0bbc,
-	    0x0bc4,     0x0bd4,     0x0be4,     0x0094,     0x0bf0,     0x0bf8,     0x0c00,     0x0c08,
-	    0x0c18,     0x0c28,     0x0c38,     0x0c48,     0x0c58,     0x0c68,     0x0c78,     0x0c88,
-	    0x0c98,     0x0ca8,     0x0cb8,     0x0cc4,     0x0cd0,     0x0cdc,     0x0ce8,     0x0cf4,
-	    0x0d04,     0x01c4,     0x01d4,     0x01e4,     0x01f4,     0x0204,     0x0214,     0x0224,
-	    0x0234,     0x0d14,     0x0d24,     0x0264,     0x0d34,     0x0284,     0x0294,     0x02a4,
+	    0x0c24,     0x0c2c,     0x0018,     0x0c3c,     0x0030,     0x0040,     0x0050,     0x0c4c,
+	    0x0c54,     0x0c64,     0x0c74,     0x0094,     0x0c80,     0x0c88,     0x0c90,     0x0c98,
+	    0x0ca8,     0x0cb8,     0x0cc8,     0x0cd8,     0x0ce8,     0x0cf8,     0x0d08,     0x0d18,
+	    0x0d28,     0x0d38,     0x0d48,     0x0d54,     0x0d60,     0x0d6c,     0x0d78,     0x0d84,
+	    0x0d94,     0x01c4,     0x01d4,     0x01e4,     0x01f4,     0x0204,     0x0214,     0x0224,
+	    0x0234,     0x0da4,     0x0db4,     0x0264,     0x0dc4,     0x0284,     0x0294,     0x02a4,
 	    0x02b4,     0x02c4,     0x02d4,     0x02e4,     0x02f4,     0x0304,     0x0314,     0x0324,
-	    0x0334,     0x0344,     0x0354,     0x0d44,     0x0d54,     0x0d64,     0x0d74,     0x0d7c,
-	    0x0d84,     0x0d8c,     0x0d98,     0x0da8,     0x0db4,     0x0dc4,     0x0dd0,     0x0de0,
-	    0x0df0,     0x0e00,     0x0e10,     0x0e20,     0x0e30,     0x0460,     0x0e40,     0x0e4c,
-	    0x0e58,     0x0e68,     0x0e78,     0x04b0,     0x0e84,     0x0e94,     0x0ea0,     0x04e4,
-	    0x0eac,     0x0eb8,     0x0ec8,     0x0ed4,     0x0d14,     0x0ee4,     0x0ef4, GP_NOGLYPH,
+	    0x0334,     0x0344,     0x0354,     0x0dd4,     0x0de4,     0x0df4,     0x0e04,     0x0e0c,
+	    0x0e14,     0x0e1c,     0x0e28,     0x0e38,     0x0e44,     0x0e54,     0x0e60,     0x0e70,
+	    0x0e80,     0x0e90,     0x0ea0,     0x0eb0,     0x0ec0,     0x0460,     0x0ed0,     0x0edc,
+	    0x0ee8,     0x0ef8,     0x0f08,     0x04b0,     0x0f14,     0x0f24,     0x0f30,     0x04e4,
+	    0x0f3c,     0x0f48,     0x0f58,     0x0f64,     0x0da4,     0x0f74,     0x0f84, GP_NOGLYPH,
 };
 
 static gp_glyph_offset font_regular_latin_ext_offsets[] = {
-	    0x0efc,     0x0560,     0x0570,     0x0580,     0x0f0c,     0x0f1c,     0x05ac,     0x05bc,
-	    0x05c4,     0x0f2c,     0x0f38,     0x05f0, GP_NOGLYPH,     0x05f8, GP_NOGLYPH,     0x0f48,
-	    0x0614,     0x0f54,     0x0f60, GP_NOGLYPH,     0x0f6c, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
-	    0x0f7c,     0x0f88,     0x0f94,     0x0674,     0x0684,     0x0694,     0x06a4, GP_NOGLYPH,
+	    0x0f8c,     0x0560,     0x0570,     0x0580,     0x0f9c,     0x0fac,     0x05ac,     0x05bc,
+	    0x05c4,     0x0fbc,     0x0fc8,     0x05f0, GP_NOGLYPH,     0x05f8, GP_NOGLYPH,     0x0fd8,
+	    0x0614,     0x0fe4,     0x0ff0, GP_NOGLYPH,     0x0ffc, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
+	    0x100c,     0x1018,     0x1024,     0x0674,     0x0684,     0x0694,     0x06a4, GP_NOGLYPH,
 	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
 	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
-	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,     0x0fa4, GP_NOGLYPH,
-	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
-	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
-	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
-	    0x0fb0,     0x0fc0,     0x0fd0,     0x0fe0, GP_NOGLYPH, GP_NOGLYPH,     0x0700, GP_NOGLYPH,
-	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,     0x0ff0, GP_NOGLYPH,     0x1000, GP_NOGLYPH,
+	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,     0x1034, GP_NOGLYPH,
 	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
 	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
 	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
+	    0x1040,     0x1050,     0x1060,     0x1070, GP_NOGLYPH, GP_NOGLYPH,     0x0700, GP_NOGLYPH,
+	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,     0x1080, GP_NOGLYPH,     0x1090, GP_NOGLYPH,
 	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
 	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
 	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
@@ -1851,59 +1911,59 @@ static gp_glyph_offset font_regular_latin_ext_offsets[] = {
 	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
 	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
 	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
-	    0x1010, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
 	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
 	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
 	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
-	GP_NOGLYPH,     0x1020, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, 
+	    0x10a0, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
+	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
+	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
+	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
+	GP_NOGLYPH,     0x10b0, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, 
 };
 
 static gp_glyph_offset font_regular_cyrilic_offsets[] = {
-	    0x074c,     0x075c,     0x076c,     0x077c,     0x078c,     0x02e4,     0x0d14,     0x1030,
-	    0x0d24,     0x07ac,     0x07bc,     0x07cc,     0x07dc,     0x07ec,     0x07fc,     0x080c,
+	    0x074c,     0x075c,     0x076c,     0x077c,     0x078c,     0x02e4,     0x0da4,     0x10c0,
+	    0x0db4,     0x07ac,     0x07bc,     0x07cc,     0x07dc,     0x07ec,     0x07fc,     0x080c,
 	    0x01c4,     0x081c,     0x01d4,     0x082c,     0x083c,     0x0204,     0x084c,     0x085c,
 	    0x086c,     0x087c,     0x0264,     0x088c,     0x089c,     0x0234,     0x02a4,     0x08ac,
 	    0x02b4,     0x01e4,     0x02f4,     0x08bc,     0x08cc,     0x0334,     0x08dc,     0x08ec,
-	    0x08fc,     0x090c,     0x091c,     0x092c,     0x1040,     0x094c,     0x095c,     0x096c,
-	    0x0d8c,     0x1050,     0x1060,     0x106c,     0x09a4,     0x0dc4,     0x09b4,     0x1078,
-	    0x1084,     0x1090,     0x10a0,     0x09f4,     0x0a00,     0x10ac,     0x0e4c,     0x10b8,
-	    0x0e58,     0x0da8,     0x10c4,     0x0a30,     0x0a40,     0x0eac,     0x0a50,     0x10d0,
-	    0x0a6c,     0x0a78,     0x0a88,     0x0a94,     0x0aa0,     0x0aac,     0x0ab8,     0x10dc,
-	    0x10e8,     0x10f8,     0x0af0,     0x1108,     0x0b10,     0x04b0,     0x0e00,     0x1118,
-	    0x0e10,     0x0b2c,     0x0b38,     0x0b44,     0x1128,     0x1138,     0x0b74,     0x0b84,
+	    0x08fc,     0x090c,     0x091c,     0x092c,     0x10d0,     0x094c,     0x095c,     0x096c,
+	    0x0e1c,     0x10e0,     0x10f0,     0x10fc,     0x09a4,     0x0e54,     0x09b4,     0x1108,
+	    0x1114,     0x1120,     0x1130,     0x09f4,     0x0a00,     0x113c,     0x0edc,     0x1148,
+	    0x0ee8,     0x0e38,     0x1154,     0x0a30,     0x0a40,     0x0f3c,     0x0a50,     0x1160,
+	    0x0a6c,     0x0a78,     0x0a88,     0x0a94,     0x0aa0,     0x0aac,     0x0ab8,     0x116c,
+	    0x1178,     0x1188,     0x0af0,     0x1198,     0x0b10,     0x04b0,     0x0e90,     0x11a8,
+	    0x0ea0,     0x0b2c,     0x0b38,     0x0b44,     0x11b8,     0x11c8,     0x0b74,     0x0b84,
 };
 
 static gp_glyph_offset font_bold_mono_offsets[] = {
-	    0x0000,     0x1148,     0x1158,     0x1160,     0x1170,     0x1180,     0x1190,     0x11a0,
-	    0x11a8,     0x11b8,     0x11c8,     0x11d4,     0x11e4,     0x11ec,     0x11f4,     0x11fc,
-	    0x120c,     0x121c,     0x122c,     0x123c,     0x124c,     0x125c,     0x126c,     0x127c,
-	    0x128c,     0x129c,     0x12ac,     0x12b8,     0x12c4,     0x12d0,     0x12dc,     0x12e8,
-	    0x12f8,     0x1308,     0x1318,     0x1328,     0x1338,     0x1348,     0x1358,     0x1368,
-	    0x1378,     0x1388,     0x1398,     0x13a8,     0x13b8,     0x13c8,     0x13d8,     0x13e8,
-	    0x13f8,     0x1408,     0x1418,     0x1428,     0x1438,     0x1448,     0x1458,     0x1468,
-	    0x1478,     0x1488,     0x1498,     0x14a8,     0x14b8,     0x14c8,     0x14d8,     0x0d7c,
-	    0x14e0,     0x14e8,     0x14f4,     0x1504,     0x1510,     0x1520,     0x152c,     0x153c,
-	    0x154c,     0x155c,     0x156c,     0x157c,     0x158c,     0x159c,     0x15a8,     0x15b4,
-	    0x15c0,     0x15d0,     0x15e0,     0x15ec,     0x15f8,     0x1608,     0x1614,     0x1620,
-	    0x162c,     0x1638,     0x1648,     0x1654,     0x1664,     0x1674,     0x1684, GP_NOGLYPH,
+	    0x0000,     0x11d8,     0x11e8,     0x11f0,     0x1200,     0x1210,     0x1220,     0x1230,
+	    0x1238,     0x1248,     0x1258,     0x1264,     0x1274,     0x127c,     0x1284,     0x128c,
+	    0x129c,     0x12ac,     0x12bc,     0x12cc,     0x12dc,     0x12ec,     0x12fc,     0x130c,
+	    0x131c,     0x132c,     0x133c,     0x1348,     0x1354,     0x1360,     0x136c,     0x1378,
+	    0x1388,     0x1398,     0x13a8,     0x13b8,     0x13c8,     0x13d8,     0x13e8,     0x13f8,
+	    0x1408,     0x1418,     0x1428,     0x1438,     0x1448,     0x1458,     0x1468,     0x1478,
+	    0x1488,     0x1498,     0x14a8,     0x14b8,     0x14c8,     0x14d8,     0x14e8,     0x14f8,
+	    0x1508,     0x1518,     0x1528,     0x1538,     0x1548,     0x1558,     0x1568,     0x0e0c,
+	    0x1570,     0x1578,     0x1584,     0x1594,     0x15a0,     0x15b0,     0x15bc,     0x15cc,
+	    0x15dc,     0x15ec,     0x15fc,     0x160c,     0x161c,     0x162c,     0x1638,     0x1644,
+	    0x1650,     0x1660,     0x1670,     0x167c,     0x1688,     0x1698,     0x16a4,     0x16b0,
+	    0x16bc,     0x16c8,     0x16d8,     0x16e4,     0x16f4,     0x1704,     0x1714, GP_NOGLYPH,
 };
 
 static gp_glyph_offset font_bold_mono_latin_ext_offsets[] = {
-	    0x168c,     0x169c,     0x16ac,     0x16bc,     0x16c8,     0x16d8,     0x16e8,     0x16f8,
-	    0x1700,     0x1710,     0x171c,     0x172c, GP_NOGLYPH,     0x1734, GP_NOGLYPH,     0x1744,
-	    0x1750,     0x1760,     0x176c, GP_NOGLYPH,     0x1778, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
-	    0x1788,     0x1794,     0x17a0,     0x17b0,     0x17c0,     0x17d0,     0x17e0, GP_NOGLYPH,
+	    0x171c,     0x172c,     0x173c,     0x174c,     0x1758,     0x1768,     0x1778,     0x1788,
+	    0x1790,     0x17a0,     0x17ac,     0x17bc, GP_NOGLYPH,     0x17c4, GP_NOGLYPH,     0x17d4,
+	    0x17e0,     0x17f0,     0x17fc, GP_NOGLYPH,     0x1808, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
+	    0x1818,     0x1824,     0x1830,     0x1840,     0x1850,     0x1860,     0x1870, GP_NOGLYPH,
 	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
 	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
-	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,     0x17f0, GP_NOGLYPH,
-	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
-	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
-	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
-	    0x17fc,     0x180c,     0x181c,     0x182c, GP_NOGLYPH, GP_NOGLYPH,     0x183c, GP_NOGLYPH,
-	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,     0x1848, GP_NOGLYPH,     0x1858, GP_NOGLYPH,
+	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,     0x1880, GP_NOGLYPH,
 	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
 	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
 	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
+	    0x188c,     0x189c,     0x18ac,     0x18bc, GP_NOGLYPH, GP_NOGLYPH,     0x18cc, GP_NOGLYPH,
+	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,     0x18d8, GP_NOGLYPH,     0x18e8, GP_NOGLYPH,
 	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
 	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
 	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
@@ -1912,59 +1972,68 @@ static gp_glyph_offset font_bold_mono_latin_ext_offsets[] = {
 	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
 	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
 	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
-	    0x1868, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
 	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
 	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
 	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
-	GP_NOGLYPH,     0x1878, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, 
+	    0x18f8, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
+	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
+	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
+	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
+	GP_NOGLYPH,     0x1908, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, 
 };
 
 static gp_glyph_offset font_bold_mono_cyrilic_offsets[] = {
-	    0x1888,     0x1898,     0x18a8,     0x18b8,     0x18c8,     0x1428,     0x1388,     0x18d8,
-	    0x1398,     0x18e8,     0x18f8,     0x1908,     0x1918,     0x1928,     0x1938,     0x1948,
-	    0x1308,     0x1958,     0x1318,     0x1968,     0x1978,     0x1348,     0x1988,     0x1998,
-	    0x19a8,     0x19b8,     0x13a8,     0x19c8,     0x19d8,     0x1378,     0x13e8,     0x19e8,
-	    0x13f8,     0x1328,     0x1438,     0x19f8,     0x1a08,     0x1478,     0x1a18,     0x1a28,
-	    0x1a38,     0x1a48,     0x1a58,     0x1a68,     0x1a78,     0x1a88,     0x1a98,     0x1aa8,
-	    0x14e8,     0x1ab8,     0x1ac8,     0x1ad4,     0x1ae0,     0x1520,     0x1af0,     0x1afc,
-	    0x1b08,     0x1b14,     0x1b24,     0x1b30,     0x1b3c,     0x1b48,     0x15b4,     0x1b54,
-	    0x15c0,     0x1504,     0x1b60,     0x1b6c,     0x1b7c,     0x162c,     0x1b8c,     0x1b9c,
-	    0x1ba8,     0x1bb4,     0x1bc4,     0x1bd0,     0x1bdc,     0x1be8,     0x1bf4,     0x1c00,
-	    0x1c0c,     0x1c1c,     0x1c2c,     0x1c3c,     0x1c4c,     0x15ec,     0x155c,     0x1c58,
-	    0x156c,     0x1c68,     0x1c74,     0x1c80,     0x1c90,     0x1ca0,     0x1cb0,     0x1cc0,
+	    0x1918,     0x1928,     0x1938,     0x1948,     0x1958,     0x14b8,     0x1418,     0x1968,
+	    0x1428,     0x1978,     0x1988,     0x1998,     0x19a8,     0x19b8,     0x19c8,     0x19d8,
+	    0x1398,     0x19e8,     0x13a8,     0x19f8,     0x1a08,     0x13d8,     0x1a18,     0x1a28,
+	    0x1a38,     0x1a48,     0x1438,     0x1a58,     0x1a68,     0x1408,     0x1478,     0x1a78,
+	    0x1488,     0x13b8,     0x14c8,     0x1a88,     0x1a98,     0x1508,     0x1aa8,     0x1ab8,
+	    0x1ac8,     0x1ad8,     0x1ae8,     0x1af8,     0x1b08,     0x1b18,     0x1b28,     0x1b38,
+	    0x1578,     0x1b48,     0x1b58,     0x1b64,     0x1b70,     0x15b0,     0x1b80,     0x1b8c,
+	    0x1b98,     0x1ba4,     0x1bb4,     0x1bc0,     0x1bcc,     0x1bd8,     0x1644,     0x1be4,
+	    0x1650,     0x1594,     0x1bf0,     0x1bfc,     0x1c0c,     0x16bc,     0x1c1c,     0x1c2c,
+	    0x1c38,     0x1c44,     0x1c54,     0x1c60,     0x1c6c,     0x1c78,     0x1c84,     0x1c90,
+	    0x1c9c,     0x1cac,     0x1cbc,     0x1ccc,     0x1cdc,     0x167c,     0x15ec,     0x1ce8,
+	    0x15fc,     0x1cf8,     0x1d04,     0x1d10,     0x1d20,     0x1d30,     0x1d40,     0x1d50,
+};
+
+static gp_glyph_offset font_bold_mono_currency_offsets[] = {
+	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
+	GP_NOGLYPH,     0x1d60,     0x1d70,     0x1d80,     0x1d90, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
+	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,     0x1da0, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
+	GP_NOGLYPH,     0x1db0,     0x1dc0, GP_NOGLYPH, GP_NOGLYPH,     0x1dd0, GP_NOGLYPH,     0x1de0,
+	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
+	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
 };
 
 static gp_glyph_offset font_bold_offsets[] = {
-	    0x0b94,     0x1cd0,     0x1158,     0x1ce0,     0x1170,     0x1180,     0x1190,     0x1cf8,
-	    0x1d00,     0x1d10,     0x1d20,     0x1d2c,     0x1d3c,     0x1d44,     0x1d4c,     0x1d54,
-	    0x120c,     0x1d64,     0x122c,     0x123c,     0x124c,     0x125c,     0x126c,     0x127c,
-	    0x128c,     0x129c,     0x1d74,     0x1d80,     0x1d8c,     0x1d98,     0x1da4,     0x12e8,
-	    0x1db0,     0x1308,     0x1318,     0x1328,     0x1338,     0x1348,     0x1358,     0x1368,
-	    0x1378,     0x1dc8,     0x1dd8,     0x13a8,     0x13b8,     0x13c8,     0x13d8,     0x13e8,
-	    0x13f8,     0x1408,     0x1418,     0x1428,     0x1de8,     0x1448,     0x1458,     0x1468,
-	    0x1478,     0x1df8,     0x1498,     0x1e08,     0x1e18,     0x1e28,     0x1e38,     0x1e40,
-	    0x1e48,     0x14e8,     0x14f4,     0x1504,     0x1510,     0x1520,     0x152c,     0x153c,
-	    0x154c,     0x1e50,     0x1e60,     0x157c,     0x1e70,     0x159c,     0x15a8,     0x15b4,
-	    0x15c0,     0x15d0,     0x1e80,     0x15ec,     0x15f8,     0x1608,     0x1614,     0x1620,
-	    0x162c,     0x1638,     0x1648,     0x1e8c,     0x1dc8,     0x1e9c,     0x1684, GP_NOGLYPH,
+	    0x0c24,     0x1df0,     0x11e8,     0x1e00,     0x1200,     0x1210,     0x1220,     0x1e18,
+	    0x1e20,     0x1e30,     0x1e40,     0x1e4c,     0x1e5c,     0x1e64,     0x1e6c,     0x1e74,
+	    0x129c,     0x1e84,     0x12bc,     0x12cc,     0x12dc,     0x12ec,     0x12fc,     0x130c,
+	    0x131c,     0x132c,     0x1e94,     0x1ea0,     0x1eac,     0x1eb8,     0x1ec4,     0x1378,
+	    0x1ed0,     0x1398,     0x13a8,     0x13b8,     0x13c8,     0x13d8,     0x13e8,     0x13f8,
+	    0x1408,     0x1ee8,     0x1ef8,     0x1438,     0x1448,     0x1458,     0x1468,     0x1478,
+	    0x1488,     0x1498,     0x14a8,     0x14b8,     0x1f08,     0x14d8,     0x14e8,     0x14f8,
+	    0x1508,     0x1f18,     0x1528,     0x1f28,     0x1f38,     0x1f48,     0x1f58,     0x1f60,
+	    0x1f68,     0x1578,     0x1584,     0x1594,     0x15a0,     0x15b0,     0x15bc,     0x15cc,
+	    0x15dc,     0x1f70,     0x1f80,     0x160c,     0x1f90,     0x162c,     0x1638,     0x1644,
+	    0x1650,     0x1660,     0x1fa0,     0x167c,     0x1688,     0x1698,     0x16a4,     0x16b0,
+	    0x16bc,     0x16c8,     0x16d8,     0x1fac,     0x1ee8,     0x1fbc,     0x1714, GP_NOGLYPH,
 };
 
 static gp_glyph_offset font_bold_latin_ext_offsets[] = {
-	    0x1eac,     0x169c,     0x16ac,     0x16bc,     0x1ebc,     0x1ecc,     0x16e8,     0x16f8,
-	    0x1700,     0x1edc,     0x171c,     0x172c, GP_NOGLYPH,     0x1734, GP_NOGLYPH,     0x1ee8,
-	    0x1ef4,     0x1f04,     0x1f10, GP_NOGLYPH,     0x1778, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
-	    0x1f1c,     0x1f28,     0x17a0,     0x17b0,     0x17c0,     0x17d0,     0x17e0, GP_NOGLYPH,
+	    0x1fcc,     0x172c,     0x173c,     0x174c,     0x1fdc,     0x1fec,     0x1778,     0x1788,
+	    0x1790,     0x1ffc,     0x17ac,     0x17bc, GP_NOGLYPH,     0x17c4, GP_NOGLYPH,     0x2008,
+	    0x2014,     0x2024,     0x2030, GP_NOGLYPH,     0x1808, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
+	    0x203c,     0x2048,     0x1830,     0x1840,     0x1850,     0x1860,     0x1870, GP_NOGLYPH,
 	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
 	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
-	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,     0x1f34, GP_NOGLYPH,
-	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
-	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
-	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
-	    0x17fc,     0x180c,     0x181c,     0x182c, GP_NOGLYPH, GP_NOGLYPH,     0x1f40, GP_NOGLYPH,
-	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,     0x1848, GP_NOGLYPH,     0x1858, GP_NOGLYPH,
+	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,     0x2054, GP_NOGLYPH,
 	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
 	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
 	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
+	    0x188c,     0x189c,     0x18ac,     0x18bc, GP_NOGLYPH, GP_NOGLYPH,     0x2060, GP_NOGLYPH,
+	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,     0x18d8, GP_NOGLYPH,     0x18e8, GP_NOGLYPH,
 	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
 	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
 	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
@@ -1973,26 +2042,29 @@ static gp_glyph_offset font_bold_latin_ext_offsets[] = {
 	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
 	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
 	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
-	    0x1f4c, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
 	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
 	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
 	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
-	GP_NOGLYPH,     0x1878, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, 
+	    0x206c, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
+	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
+	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
+	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
+	GP_NOGLYPH,     0x1908, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, 
 };
 
 static gp_glyph_offset font_bold_cyrilic_offsets[] = {
-	    0x1888,     0x1898,     0x18a8,     0x18b8,     0x18c8,     0x1428,     0x1dc8,     0x1f5c,
-	    0x1dd8,     0x18e8,     0x18f8,     0x1908,     0x1918,     0x1928,     0x1938,     0x1948,
-	    0x1308,     0x1958,     0x1318,     0x1968,     0x1978,     0x1348,     0x1988,     0x1998,
-	    0x19a8,     0x19b8,     0x13a8,     0x19c8,     0x19d8,     0x1378,     0x13e8,     0x19e8,
-	    0x13f8,     0x1328,     0x1de8,     0x19f8,     0x1a08,     0x1478,     0x1a18,     0x1a28,
-	    0x1a38,     0x1a48,     0x1a58,     0x1a68,     0x1a78,     0x1a88,     0x1a98,     0x1aa8,
-	    0x14e8,     0x1ab8,     0x1ac8,     0x1ad4,     0x1ae0,     0x1520,     0x1af0,     0x1afc,
-	    0x1b08,     0x1b14,     0x1b24,     0x1b30,     0x1b3c,     0x1b48,     0x15b4,     0x1b54,
-	    0x15c0,     0x1504,     0x1f6c,     0x1b6c,     0x1b7c,     0x162c,     0x1b8c,     0x1b9c,
-	    0x1ba8,     0x1bb4,     0x1bc4,     0x1bd0,     0x1bdc,     0x1be8,     0x1bf4,     0x1c00,
-	    0x1c0c,     0x1c1c,     0x1c2c,     0x1c3c,     0x1c4c,     0x15ec,     0x1e50,     0x1f78,
-	    0x1e60,     0x1c68,     0x1c74,     0x1c80,     0x1c90,     0x1ca0,     0x1cb0,     0x1cc0,
+	    0x1918,     0x1928,     0x1938,     0x1948,     0x1958,     0x14b8,     0x1ee8,     0x207c,
+	    0x1ef8,     0x1978,     0x1988,     0x1998,     0x19a8,     0x19b8,     0x19c8,     0x19d8,
+	    0x1398,     0x19e8,     0x13a8,     0x19f8,     0x1a08,     0x13d8,     0x1a18,     0x1a28,
+	    0x1a38,     0x1a48,     0x1438,     0x1a58,     0x1a68,     0x1408,     0x1478,     0x1a78,
+	    0x1488,     0x13b8,     0x1f08,     0x1a88,     0x1a98,     0x1508,     0x1aa8,     0x1ab8,
+	    0x1ac8,     0x1ad8,     0x1ae8,     0x1af8,     0x1b08,     0x1b18,     0x1b28,     0x1b38,
+	    0x1578,     0x1b48,     0x1b58,     0x1b64,     0x1b70,     0x15b0,     0x1b80,     0x1b8c,
+	    0x1b98,     0x1ba4,     0x1bb4,     0x1bc0,     0x1bcc,     0x1bd8,     0x1644,     0x1be4,
+	    0x1650,     0x1594,     0x208c,     0x1bfc,     0x1c0c,     0x16bc,     0x1c1c,     0x1c2c,
+	    0x1c38,     0x1c44,     0x1c54,     0x1c60,     0x1c6c,     0x1c78,     0x1c84,     0x1c90,
+	    0x1c9c,     0x1cac,     0x1cbc,     0x1ccc,     0x1cdc,     0x167c,     0x1f70,     0x2098,
+	    0x1f80,     0x1cf8,     0x1d04,     0x1d10,     0x1d20,     0x1d30,     0x1d40,     0x1d50,
 };
 
 struct gp_font_face gp_default_font = {
@@ -2012,7 +2084,7 @@ struct gp_font_face gp_default_font = {
 	.strike_thickness = 1,
 	.overline_thickness = 1,
 	.glyph_bitmap_format = GP_FONT_BITMAP_1BPP,
-	.glyph_tables = 3,
+	.glyph_tables = 4,
 	.glyphs = {
 		{
 			.glyphs = font_glyphs,
@@ -2031,6 +2103,12 @@ struct gp_font_face gp_default_font = {
 			.offsets = font_cyrilic_offsets,
 			.min_glyph = 0x0400,
 			.max_glyph = 0x045f,
+		},
+		{
+			.glyphs = font_glyphs,
+			.offsets = font_currency_offsets,
+			.min_glyph = 0x20a0,
+			.max_glyph = 0x20cf,
 		},
 	}
 };
@@ -2052,7 +2130,7 @@ static struct gp_font_face font_regular = {
 	.strike_thickness = 1,
 	.overline_thickness = 1,
 	.glyph_bitmap_format = GP_FONT_BITMAP_1BPP,
-	.glyph_tables = 3,
+	.glyph_tables = 4,
 	.glyphs = {
 		{
 			.glyphs = font_glyphs,
@@ -2071,6 +2149,12 @@ static struct gp_font_face font_regular = {
 			.offsets = font_regular_cyrilic_offsets,
 			.min_glyph = 0x0400,
 			.max_glyph = 0x045f,
+		},
+		{
+			.glyphs = font_glyphs,
+			.offsets = font_currency_offsets,
+			.min_glyph = 0x20a0,
+			.max_glyph = 0x20cf,
 		},
 	}
 };
@@ -2092,7 +2176,7 @@ static struct gp_font_face font_bold_mono = {
 	.strike_thickness = 1,
 	.overline_thickness = 1,
 	.glyph_bitmap_format = GP_FONT_BITMAP_1BPP,
-	.glyph_tables = 3,
+	.glyph_tables = 4,
 	.glyphs = {
 		{
 			.glyphs = font_glyphs,
@@ -2111,6 +2195,12 @@ static struct gp_font_face font_bold_mono = {
 			.offsets = font_bold_mono_cyrilic_offsets,
 			.min_glyph = 0x0400,
 			.max_glyph = 0x045f,
+		},
+		{
+			.glyphs = font_glyphs,
+			.offsets = font_bold_mono_currency_offsets,
+			.min_glyph = 0x20a0,
+			.max_glyph = 0x20cf,
 		},
 	}
 };
@@ -2132,7 +2222,7 @@ static struct gp_font_face font_bold = {
 	.strike_thickness = 1,
 	.overline_thickness = 1,
 	.glyph_bitmap_format = GP_FONT_BITMAP_1BPP,
-	.glyph_tables = 3,
+	.glyph_tables = 4,
 	.glyphs = {
 		{
 			.glyphs = font_glyphs,
@@ -2152,12 +2242,18 @@ static struct gp_font_face font_bold = {
 			.min_glyph = 0x0400,
 			.max_glyph = 0x045f,
 		},
+		{
+			.glyphs = font_glyphs,
+			.offsets = font_bold_mono_currency_offsets,
+			.min_glyph = 0x20a0,
+			.max_glyph = 0x20cf,
+		},
 	}
 };
 
 const gp_font_family __attribute__((visibility ("hidden"))) font_family_gfxprim = {
 	.family_name = "gfxprim",
-	.ucode_blocks = GP_UCODE_LATIN_BASIC | GP_UCODE_LATIN_SUP | GP_UCODE_LATIN_EXT_A | GP_UCODE_CYRILIC,
+	.ucode_blocks = GP_UCODE_LATIN_BASIC | GP_UCODE_LATIN_SUP | GP_UCODE_LATIN_EXT_A | GP_UCODE_CYRILIC | GP_UCODE_CURRENCY,
 	.fonts = {
 		&gp_default_font,
 		&font_regular,

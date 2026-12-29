@@ -151,6 +151,8 @@ const char *gp_font_ucode_block_name(enum gp_font_ucode_block block)
 		return "Transport and Map Symbols";
 	case GP_UCODE_SUP_PICTOGRAPHS:
 		return "Supplemental Symbols and Pictographs";
+	case GP_UCODE_CURRENCY:
+		return "Currency Symbols";
 	}
 
 	return "???";

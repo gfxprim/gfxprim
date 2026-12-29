@@ -359,6 +359,8 @@ typedef enum gp_font_ucode_block {
 	GP_UCODE_TRANSPORT = 0x40000,
 	/** @brief Supplemental symbols and pictographs 0x1f900 - 0x1f9ff */
 	GP_UCODE_SUP_PICTOGRAPHS = 0x80000,
+	/** @brief Currency symbols 0x20a0 - 0x20cf */
+	GP_UCODE_CURRENCY = 0x100000,
 } gp_font_ucode_block;
 
 /**
