@@ -23,12 +23,25 @@
  *
  * The dimensions and the pixel type are filled in as soon as the image header
  * is parsed — even when the bitmap itself cannot be decoded.
+ *
+ * The structure has to be initialized before it's passed to a loader, since
+ * the meta_data and the size hint are loader inputs.
  */
 typedef struct gp_image_info {
-	/** @brief An image width in pixels. */
+	/**
+	 * @brief An image width in pixels.
+	 *
+	 * This is the width stored in the image, the loaded pixmap may be
+	 * smaller if the size hint was set.
+	 */
 	gp_size w;
 
-	/** @brief An image height in pixels. */
+	/**
+	 * @brief An image height in pixels.
+	 *
+	 * This is the height stored in the image, the loaded pixmap may be
+	 * smaller if the size hint was set.
+	 */
 	gp_size h;
 
 	/**
@@ -46,6 +59,33 @@ typedef struct gp_image_info {
 	 * gp_storage_create().
 	 */
 	gp_storage *meta_data;
+
+	/**
+	 * @brief A width the image is going to be used at, 0 if not set.
+	 *
+	 * If the size hint is set a loader may return a pixmap that is smaller
+	 * than the image, if that is faster, however both sides of the pixmap
+	 * are at least as large as the hint, unless the image itself is
+	 * smaller. The pixmap still has to be resized to the exact size.
+	 *
+	 * If only one of the sizes is set the other is not limited. The full
+	 * size image is loaded if none is set and loaders that do not
+	 * implement the hint always load the full size image.
+	 */
+	gp_size hint_w;
+
+	/**
+	 * @brief A height the image is going to be used at, 0 if not set.
+	 * If the size hint is set a loader may return a pixmap that is smaller
+	 * than the image, if that is faster, however both sides of the pixmap
+	 * are at least as large as the hint, unless the image itself is
+	 * smaller. The pixmap still has to be resized to the exact size.
+	 *
+	 * If only one of the sizes is set the other is not limited. The full
+	 * size image is loaded if none is set and loaders that do not
+	 * implement the hint always load the full size image.
+	 */
+	gp_size hint_h;
 } gp_image_info;
 
 /**
@@ -64,7 +104,8 @@ static inline gp_storage *gp_image_info_meta_data(gp_image_info *image_info)
  *
  * Sets the w and h to 0 and ptype to GP_PIXEL_UNKNOWN.
  *
- * This is called at the start of an image loading to clear the image info.
+ * This is called at the start of an image loading to clear the image info. The
+ * loader inputs, i.e. meta_data and the size hint, are not changed.
  *
  * @param image_info An image info to be cleared.
  */
@@ -84,8 +125,8 @@ static inline void gp_image_info_clear(gp_image_info *image_info)
  * This is called by image loaders once image header was read.
  *
  * @param image_info An image info to be filled in.
- * @param w Image width after loading.
- * @param h Image height after loading.
+ * @param w An image width, regardless of the size hint.
+ * @param h An image height, regardless of the size hint.
  * @param ptype Image pixel type after loading.
  */
 static inline void gp_image_info_fill(gp_image_info *image_info,
