@@ -97,6 +97,26 @@ gp_container *gp_init_rar(gp_io *io)
 	return ret;
 }
 
+gp_container *gp_open_rar(const char *path)
+{
+	gp_container *ret;
+	gp_io *io;
+
+	io = gp_io_file(path, GP_IO_RDONLY);
+	if (!io)
+		return NULL;
+
+	ret = gp_init_rar(io);
+	if (!ret) {
+		int err = errno;
+		gp_io_close(io);
+		errno = err;
+		return NULL;
+	}
+
+	return ret;
+}
+
 static int rar_reopen(struct rar_priv *priv)
 {
 	GP_DEBUG(1, "Reopening RAR archive");
