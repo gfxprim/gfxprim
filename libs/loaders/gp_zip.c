@@ -224,14 +224,20 @@ static int zip_read_data_desc(gp_io *io, struct zip_local_header *header)
 	return 0;
 }
 
+/*
+ * Reads next file, the found is set if it was an image.
+ *
+ * Only the image info is loaded if img is NULL.
+ */
 static int zip_next_file(struct zip_priv *priv, gp_pixmap **img,
                          gp_image_info *image_info,
-                         gp_progress_cb *callback)
+                         gp_progress_cb *callback, int *found)
 {
 	struct zip_local_header header = {.file_name = NULL};
 	int err = 0, res;
-	gp_pixmap *ret = NULL;
 	gp_io *io;
+
+	*found = 0;
 
 	if ((err = zip_load_header(priv->io, &header)))
 		goto out;
@@ -286,9 +292,11 @@ static int zip_next_file(struct zip_priv *priv, gp_pixmap **img,
 
 		gp_io_mark(priv->io, GP_IO_MARK);
 
-		res = gp_read_image_ex(priv->io, &ret, image_info, callback);
+		res = gp_read_image_ex(priv->io, img, image_info, callback);
 		if (res && errno == ECANCELED)
 			err = errno;
+
+		*found = !res;
 
 		gp_io_seek(priv->io, priv->io->mark + header.comp_size, GP_SEEK_SET);
 
@@ -302,9 +310,11 @@ static int zip_next_file(struct zip_priv *priv, gp_pixmap **img,
 		}
 
 		GP_DEBUG(1, "Reading image");
-		res = gp_read_image_ex(io, &ret, image_info, callback);
+		res = gp_read_image_ex(io, img, image_info, callback);
 		if (res && errno == ECANCELED)
 			err = errno;
+
+		*found = !res;
 
 		/*
 		 * We need to finish the Zlib IO for any of:
@@ -334,7 +344,6 @@ static int zip_next_file(struct zip_priv *priv, gp_pixmap **img,
 out:
 	free(header.file_name);
 	errno = err;
-	*img = ret;
 	return err;
 }
 
@@ -368,15 +377,16 @@ static int zip_load_next(gp_container *self, gp_pixmap **img,
                          gp_progress_cb *callback)
 {
 	struct zip_priv *priv = GP_CONTAINER_PRIV(self);
-	int err;
+	int err, found;
 
 	GP_DEBUG(1, "Trying to load next image from ZIP container");
 
-	*img = NULL;
+	if (img)
+		*img = NULL;
 
 	do {
-		err = zip_next_file(priv, img, image_info, callback);
-	} while (!*img && err == 0);
+		err = zip_next_file(priv, img, image_info, callback, &found);
+	} while (!found && err == 0);
 
 	if (err == ENOENT)
 		errno = 0;
@@ -388,6 +398,14 @@ static int zip_load_next(gp_container *self, gp_pixmap **img,
 
 	priv->cur_pos++;
 	self->cur_img = priv->cur_pos;
+
+	/*
+	 * If only the image info was loaded before and the image itself failed
+	 * to load we moved further than expected.
+	 */
+	if (priv->cur_pos < gp_vec_len(priv->offsets) &&
+	    priv->offsets[priv->cur_pos] < gp_io_tell(priv->io))
+		gp_vec_truncate(priv->offsets, priv->cur_pos);
 
 	record_offset(priv, priv->cur_pos, gp_io_tell(priv->io));
 

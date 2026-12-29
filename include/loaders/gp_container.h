@@ -96,6 +96,8 @@ static inline gp_pixmap *gp_container_load_next(gp_container *self,
 
 /*
  * Just loads current image, does not advance to the next one.
+ *
+ * If img is NULL only the image info is filled in, no bitmap is loaded.
  */
 int gp_container_load_ex(gp_container *self, gp_pixmap **img,
                          gp_image_info *image_info, gp_progress_cb *callback);
