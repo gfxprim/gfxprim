@@ -18,6 +18,7 @@ gp_init_zip
 gp_io_block_exit
 gp_io_block_init
 gp_io_block_next
+gp_io_fd
 gp_io_file
 gp_io_fill
 gp_io_flush
@@ -27,6 +28,7 @@ gp_io_mark
 gp_io_mem
 gp_io_printf
 gp_io_read_b2
+gp_io_read_b2_utf16
 gp_io_read_b4
 gp_io_read_all
 gp_io_readf
@@ -54,6 +56,7 @@ gp_loader_register
 gp_loader_save_image
 gp_loader_unregister
 gp_loaders_list
+gp_loaders_preload
 gp_match_bmp
 gp_match_gif
 gp_match_ico
@@ -71,6 +74,7 @@ gp_match_rar
 gp_match_tiff
 gp_match_webp
 gp_match_zip
+gp_open_rar
 gp_open_zip
 gp_pbm
 gp_pcx
@@ -137,6 +141,7 @@ gp_write_png
 gp_write_pnm
 gp_write_ppm
 gp_write_tiff
+gp_write_webp
 gp_match_heif
 gp_read_heif_ex
 gp_heif

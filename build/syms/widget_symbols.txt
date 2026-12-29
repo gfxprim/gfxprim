@@ -9,6 +9,15 @@ gp_app_layout_fragment_load
 gp_app_layout_load
 gp_app_layout_load2
 gp_app_on_event_set
+gp_app_poll_add
+gp_app_poll_mod
+gp_app_poll_rem
+gp_app_poll_rem_by_fd
+gp_app_task_start
+gp_app_task_stop
+gp_app_timer_reschedule
+gp_app_timer_start
+gp_app_timer_stop
 gp_aprintf
 gp_dialog_file_open_new
 gp_dialog_file_path
@@ -44,6 +53,10 @@ gp_str_time_diff
 gp_string_arr_copy
 gp_string_arr_size
 gp_text_fit
+gp_widget_activity_new
+gp_widget_activity_ops
+gp_widget_activity_start
+gp_widget_activity_stop
 gp_widget_align
 gp_widget_bool_get
 gp_widget_bool_set
@@ -83,6 +96,8 @@ gp_widget_event_type_name
 gp_widget_events_mask
 gp_widget_events_unmask
 gp_widget_focus_set
+gp_widget_focusable
+gp_widget_focused
 gp_widget_frame_new
 gp_widget_frame_ops
 gp_widget_frame_put
@@ -99,6 +114,7 @@ gp_widget_graph_point_add
 gp_widget_graph_points_copy
 gp_widget_graph_points_clear
 gp_widget_graph_points_set
+gp_widget_graph_style_get
 gp_widget_graph_style_names
 gp_widget_graph_style_set
 gp_widget_graph_x_label_get
@@ -117,6 +133,7 @@ gp_widget_grid_cols_gaps_get
 gp_widget_grid_cols_get
 gp_widget_grid_cols_ins
 gp_widget_grid_cols_prepend
+gp_widget_grid_cpad_set
 gp_widget_grid_flags_get
 gp_widget_grid_flags_set
 gp_widget_grid_get
@@ -131,6 +148,7 @@ gp_widget_grid_rows_gaps_get
 gp_widget_grid_rows_get
 gp_widget_grid_rows_ins
 gp_widget_grid_rows_prepend
+gp_widget_grid_rpad_set
 gp_widget_input_event
 gp_widget_input_inject
 gp_widget_int_max_get
@@ -139,10 +157,13 @@ gp_widget_int_min_get
 gp_widget_int_min_set
 gp_widget_int_range_set
 gp_widget_int_set
+gp_widget_int_val_add
 gp_widget_int_val_get
 gp_widget_int_val_set
 gp_widget_json_attrs
 gp_widget_label_append
+gp_widget_label_colors_get
+gp_widget_label_colors_set
 gp_widget_label_flags_get
 gp_widget_label_flags_set
 gp_widget_label_fmt_set
@@ -158,8 +179,10 @@ gp_widget_label_tattr_set
 gp_widget_label_vprintf
 gp_widget_label_width_get
 gp_widget_label_width_set
+gp_widget_layout_dump
 gp_widget_layout_json
 gp_widget_layout_replace
+gp_widget_layout_root
 gp_widget_layout_switch_active
 gp_widget_layout_switch_layout
 gp_widget_layout_switch_layouts
@@ -192,8 +215,11 @@ gp_widget_ops_distribute_h
 gp_widget_ops_distribute_w
 gp_widget_ops_event
 gp_widget_ops_event_offset
+gp_widget_ops_focus_child_changed
+gp_widget_ops_focus_out
 gp_widget_ops_focus_widget
 gp_widget_ops_for_each_child
+gp_widget_ops_for_each_child_priv
 gp_widget_ops_render
 gp_widget_ops_render_focus
 gp_widget_ops_render_focus_xy

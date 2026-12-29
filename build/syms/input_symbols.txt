@@ -20,6 +20,7 @@ gp_ev_queue_peek
 gp_ev_queue_push
 gp_ev_queue_push_abs
 gp_ev_queue_push_key
+gp_ev_queue_push_pixel_type
 gp_ev_queue_push_rel
 gp_ev_queue_push_rel_to
 gp_ev_queue_push_resize
