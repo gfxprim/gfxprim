@@ -35,6 +35,7 @@ struct gp_display_conn_desc {
 /**
  * @brief A NULL terminated array of available connection descriptions.
  */
+__attribute__((visibility ("hidden")))
 extern const struct gp_display_conn_desc gp_display_conn_descs[];
 
 /**
@@ -46,6 +47,7 @@ extern const struct gp_display_conn_desc gp_display_conn_descs[];
  * @param name A display connection name. Pass "help" for list of available
  *             connections.
  */
+__attribute__((visibility ("hidden")))
 struct gp_display_conn *gp_display_conn_by_name(const char *name);
 
 #endif /* GP_DISPLAY_CONN_H */

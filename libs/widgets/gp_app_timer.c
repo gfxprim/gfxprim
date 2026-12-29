@@ -11,6 +11,7 @@
 #include <utils/gp_timer.h>
 #include <input/gp_time_stamp.h>
 #include <widgets/gp_app_timer.h>
+#include "gp_widgets_internal.h"
 
 static gp_timer_queue temp_queue;
 static gp_timer_queue *queue = &temp_queue;

@@ -454,8 +454,6 @@ void gp_widgets_redraw(struct gp_widget *layout)
 
 static char *backend_init_str = NULL;
 
-void gp_app_timer_queue_switch(gp_timer_queue *);
-
 static gp_task_queue task_queue = {};
 
 void gp_app_task_start(gp_task *task)
