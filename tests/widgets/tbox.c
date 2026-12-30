@@ -1782,14 +1782,12 @@ exit:
 
 /*
  * A selected letter has to be drawn at the same place as a not selected one,
- * regardless of the bearing of the letters around.
- *
- * The 'j' is only at the start, elsewhere it would reach over the previous
- * letter and the selection background is drawn over that part.
+ * regardless of the bearing of the letters around. The 'j' reaches over the
+ * previous letter and must not be cut by the selection background.
  */
 static int tbox_view_sel(void)
 {
-	static const char *const texts[] = {"ab", "ba", "jab"};
+	static const char *const texts[] = {"ab", "ba", "jab", "aj", "bajjab"};
 	gp_pixmap *plain = gp_pixmap_alloc(80, 20, GP_PIXEL_RGB888);
 	gp_pixmap *sel = gp_pixmap_alloc(80, 20, GP_PIXEL_RGB888);
 	gp_widget *tbox = gp_widget_tbox_new("", 0, 10, 0, NULL, 0);
@@ -1813,7 +1811,7 @@ static int tbox_view_sel(void)
 
 			if (memcmp(plain->pixels, sel->pixels,
 			           plain->bytes_per_row * plain->h)) {
-				tst_msg("'%s' selected letter %u '%c' moved",
+				tst_msg("'%s' selected letter %u '%c' changed the text",
 				        texts[t], i, texts[t][i]);
 				fail++;
 			}

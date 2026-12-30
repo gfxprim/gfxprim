@@ -128,12 +128,6 @@ static const char *tbox_visible_str(struct tbox_payload *tbox)
 	return tbox->buf;
 }
 
-/*
- * The text is drawn from the pen so that the cursor, the selection and the
- * mouse clicks match the characters. If the first visible character has a
- * negative bearing, e.g. 'j', the pen starts further right so that it's not
- * drawn over the padding.
- */
 static gp_coord pen_off(const gp_text_style *font, const char *str)
 {
 	uint32_t ch = gp_utf8_next(&str);
@@ -142,6 +136,23 @@ static gp_coord pen_off(const gp_text_style *font, const char *str)
 		return 0;
 
 	return GP_MAX(0, -gp_glyph_bearing_x(font, ch));
+}
+
+static gp_size part_width(const gp_text_style *font, const char *str,
+                          gp_utf8_pos from, gp_utf8_pos to)
+{
+	return gp_text_width_len(font, GP_TEXT_ADVANCE, str + from.bytes, to.chars - from.chars);
+}
+
+static gp_coord draw_part(const gp_widget_render_ctx *ctx, const gp_text_style *font,
+                          gp_coord x, gp_coord y, gp_pixel color,
+                          const char *str, gp_utf8_pos from, gp_utf8_pos to)
+{
+	gp_text_ext(ctx->buf, font, x, y,
+	            GP_ALIGN_RIGHT | GP_VALIGN_BELOW | GP_TEXT_BEARING | GP_TEXT_NOBG,
+	            color, ctx->fg_color, str + from.bytes, to.chars - from.chars);
+
+	return x + part_width(font, str, from, to);
 }
 
 static void render(gp_widget *self, const gp_offset *offset,
@@ -229,39 +240,25 @@ static void render(gp_widget *self, const gp_offset *offset,
 			          ctx->cur_thick, gp_text_ascent(font), text_color);
 	}
 
-	str += left.bytes;
-	gp_text_ext(ctx->buf, font,
-		    x + ctx->padd + text_off, y + ctx->padd,
-		    GP_ALIGN_RIGHT|GP_VALIGN_BELOW|GP_TEXT_BEARING,
-		    text_color, ctx->bg_color, str, right.chars - left.chars);
+	gp_utf8_pos sel_left = gp_utf8_pos_min(gp_utf8_pos_max(tbox->sel_left, left), right);
+	gp_utf8_pos sel_right = gp_utf8_pos_min(gp_utf8_pos_max(tbox->sel_right, left), right);
 
-	if (!is_sel(tbox))
-		return;
+	gp_coord tx = x + ctx->padd + text_off;
+	gp_coord ty = y + ctx->padd;
 
-	gp_utf8_pos sel_left = gp_utf8_pos_max(tbox->sel_left, left);
-	gp_utf8_pos sel_right = gp_utf8_pos_min(tbox->sel_right, right);
+	if (gp_utf8_pos_gt(sel_right, sel_left)) {
+		gp_coord sel_x = tx + part_width(font, str, left, sel_left);
 
-	if (gp_utf8_pos_ge(sel_left, sel_right))
-		return;
-
-	gp_coord sel_x_off = x + ctx->padd + text_off;
-	sel_x_off += gp_text_width_len(font, GP_TEXT_ADVANCE, str, sel_left.chars - left.chars);
-
-	str += sel_left.bytes - left.bytes;
-
-	size_t sel_len = sel_right.chars - sel_left.chars;
-
-	gp_fill_rect_xywh(ctx->buf, sel_x_off, y + ctx->padd,
-	                  gp_text_width_len(font, GP_TEXT_ADVANCE, str, sel_len),
-	                  gp_text_height(font), ctx->sel_color);
-
+		gp_fill_rect_xywh(ctx->buf, sel_x, ty,
+		                  part_width(font, str, sel_left, sel_right),
+		                  gp_text_height(font), ctx->sel_color);
+	}
 
 	gp_pixel rev_text_col = gp_pixel_size(ctx->pixel_type) == 1 ? ctx->fg_color : ctx->text_color;
 
-	gp_text_ext(ctx->buf, font, sel_x_off, y + ctx->padd,
-	            GP_ALIGN_RIGHT | GP_VALIGN_BELOW | GP_TEXT_BEARING,
-	            rev_text_col, ctx->sel_color, str,
-		    sel_len);
+	tx = draw_part(ctx, font, tx, ty, text_color, str, left, sel_left);
+	tx = draw_part(ctx, font, tx, ty, rev_text_col, str, sel_left, sel_right);
+	draw_part(ctx, font, tx, ty, text_color, str, sel_right, right);
 }
 
 static void schedule_alert(gp_widget *self)
