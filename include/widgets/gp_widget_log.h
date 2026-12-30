@@ -21,6 +21,12 @@
  * The stamp is a 64bit number, which is interpreted according to the log
  * stamp type, e.g. as a time. A zero stamp is not shown.
  *
+ * The log shows the newest lines and can be scrolled towards the older ones
+ * with the up and down arrows, page up and page down, home and end keys and
+ * with the mouse wheel. While scrolled the view stays in place when new
+ * lines are appended and a marker is shown in the bottom right corner, the
+ * end key returns to the newest lines.
+ *
  * Log widget JSON attributes
  * --------------------------
  *
@@ -147,6 +153,15 @@ void gp_widget_log_line_append(gp_widget *self, const gp_widget_log_line *line);
  * @return The number of lines stored in the log.
  */
 size_t gp_widget_log_lines(gp_widget *self);
+
+/**
+ * @brief Returns how far the log is scrolled.
+ *
+ * @param self A log widget.
+ * @return A number of rows the view is scrolled up from the newest line, 0
+ *         if the newest lines are shown.
+ */
+size_t gp_widget_log_scroll_rows(gp_widget *self);
 
 /**
  * @brief Returns a line stored in the log.

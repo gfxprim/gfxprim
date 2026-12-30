@@ -11,10 +11,12 @@
 #include <inttypes.h>
 
 #include <utils/gp_vec.h>
+#include <gfx/gp_triangle.h>
 
 #include <widgets/gp_widgets.h>
 #include <widgets/gp_widget_ops.h>
 #include <widgets/gp_widget_render.h>
+#include <widgets/gp_widget_keys.h>
 
 #define DEFAULT_STAMP_FMT "%H:%M"
 #define DEFAULT_PREFIX_WIDTH 10
@@ -43,6 +45,9 @@ struct gp_widget_log {
 	/* GP_TATTR_HALIGN bits, 0 for fit */
 	gp_widget_tattr prefix_align;
 	unsigned int prefix_width;
+
+	/* Rows scrolled up from the bottom, 0 follows the newest lines */
+	size_t scroll_rows;
 
 	gp_cbuffer log;
 	struct log_entry **logs;
@@ -331,7 +336,8 @@ static void render(gp_widget *self, const gp_offset *offset,
 
 	gp_widget_ops_blit(ctx, x, y, w, h);
 
-	gp_fill_rrect_xywh(ctx->buf, x, y, w, h, ctx->bg_color, ctx->fg_color, ctx->text_color);
+	gp_fill_rrect_xywh(ctx->buf, x, y, w, h, ctx->bg_color, ctx->fg_color,
+	                   self->focused ? ctx->sel_color : ctx->text_color);
 
 	if (!gp_cbuffer_used(&log->log))
 		return;
@@ -342,23 +348,29 @@ static void render(gp_widget *self, const gp_offset *offset,
 
 	/* Figure out how many lines we can fit into the box first */
 	size_t box_lines = (h - ctx->padd) / line_h;
+	size_t want_lines = box_lines + log->scroll_rows;
 	size_t cur_line = 0;
 
 	gp_cbuffer_iter iter;
 
 	GP_CBUFFER_FOREACH_REV(&log->log, &iter) {
-		if (cur_line >= box_lines)
+		if (cur_line >= want_lines)
 			break;
 
 		cur_line += line_rows(&layout, &log->logs[iter.idx]->line);
 	}
 
-	size_t render_lines = GP_MIN(cur_line, box_lines);
-	size_t off_lines = cur_line - render_lines;
+	/* Lines were dropped from the buffer or the widget was resized */
+	if (cur_line < want_lines)
+		log->scroll_rows = cur_line > box_lines ? cur_line - box_lines : 0;
+
+	size_t visible_lines = cur_line - log->scroll_rows;
+	size_t render_lines = GP_MIN(visible_lines, box_lines);
+	size_t off_lines = visible_lines - render_lines;
 
 	/* Then finally render it */
-	x += ctx->padd;
-	y += ctx->padd;
+	gp_coord lx = x + ctx->padd;
+	gp_coord ly = y + ctx->padd;
 
 	size_t count = iter.cnt;
 	size_t first = gp_cbuffer_used(&log->log) - count;
@@ -370,14 +382,153 @@ static void render(gp_widget *self, const gp_offset *offset,
 		size_t draw = GP_MIN(rows - skip, render_lines);
 
 		if (draw)
-			y = render_line(&layout, line, x, y, line_h, skip, draw);
+			ly = render_line(&layout, line, lx, ly, line_h, skip, draw);
 
 		off_lines -= skip;
 		render_lines -= draw;
 
 		if (!render_lines)
-			return;
+			break;
 	}
+
+	/* A marker in the bottom right corner when there are newer lines */
+	if (log->scroll_rows) {
+		gp_size s = GP_MAX(line_h / 2, 4u);
+		gp_coord mx = x + w - ctx->padd - s;
+		gp_coord my = y + h - ctx->padd - s;
+
+		gp_fill_triangle(ctx->buf, mx, my, mx + s, my, mx + s/2, my + s, ctx->sel_color);
+	}
+}
+
+static size_t row_h(gp_widget *self, const gp_widget_render_ctx *ctx)
+{
+	struct gp_widget_log *log = GP_WIDGET_PAYLOAD(self);
+	const gp_text_style *font = gp_widget_tattr_font(log->tattr, ctx);
+
+	return gp_text_ascent(font) + ctx->padd;
+}
+
+/* Number of rows that fit into the widget */
+static size_t box_rows(gp_widget *self, const gp_widget_render_ctx *ctx)
+{
+	if (self->h <= ctx->padd)
+		return 0;
+
+	return (self->h - ctx->padd) / row_h(self, ctx);
+}
+
+/*
+ * Counts rows of the lines starting at the newest one, stops counting once
+ * limit is reached.
+ */
+static size_t rows_from_bottom(gp_widget *self, const gp_widget_render_ctx *ctx,
+                               size_t limit)
+{
+	struct gp_widget_log *log = GP_WIDGET_PAYLOAD(self);
+	struct layout layout;
+	gp_cbuffer_iter iter;
+	size_t rows = 0;
+
+	layout_init(&layout, self, ctx, self->w - 2 * ctx->padd);
+
+	GP_CBUFFER_FOREACH_REV(&log->log, &iter) {
+		if (rows >= limit)
+			break;
+
+		rows += line_rows(&layout, &log->logs[iter.idx]->line);
+	}
+
+	return rows;
+}
+
+static void scroll_set(gp_widget *self, size_t rows)
+{
+	struct gp_widget_log *log = GP_WIDGET_PAYLOAD(self);
+
+	if (log->scroll_rows == rows)
+		return;
+
+	GP_DEBUG(3, "Log widget (%p) scrolled to %zu", self, rows);
+
+	log->scroll_rows = rows;
+	gp_widget_redraw(self);
+}
+
+static void scroll_up(gp_widget *self, const gp_widget_render_ctx *ctx, size_t rows)
+{
+	struct gp_widget_log *log = GP_WIDGET_PAYLOAD(self);
+	size_t box = box_rows(self, ctx);
+	size_t cur = log->scroll_rows;
+	size_t limit, total, max;
+
+	/* Saturate, SIZE_MAX scrolls to the top */
+	limit = rows > SIZE_MAX - cur - box ? SIZE_MAX : cur + box + rows;
+	total = rows_from_bottom(self, ctx, limit);
+	max = total > box ? total - box : 0;
+
+	scroll_set(self, GP_MIN(max, rows > SIZE_MAX - cur ? SIZE_MAX : cur + rows));
+}
+
+static void scroll_down(gp_widget *self, size_t rows)
+{
+	struct gp_widget_log *log = GP_WIDGET_PAYLOAD(self);
+
+	scroll_set(self, log->scroll_rows > rows ? log->scroll_rows - rows : 0);
+}
+
+/* Rows scrolled by a single mouse wheel step */
+#define WHEEL_ROWS 3
+
+static int event(gp_widget *self, const gp_widget_render_ctx *ctx, gp_event *ev)
+{
+	size_t page;
+
+	if (gp_widget_key_mod_pressed(ev))
+		return 0;
+
+	page = box_rows(self, ctx);
+	page = page > 1 ? page - 1 : 1;
+
+	switch (ev->type) {
+	case GP_EV_KEY:
+		if (ev->code == GP_EV_KEY_UP)
+			return 0;
+
+		switch (ev->val) {
+		case GP_KEY_UP:
+			scroll_up(self, ctx, 1);
+			return 1;
+		case GP_KEY_DOWN:
+			scroll_down(self, 1);
+			return 1;
+		case GP_KEY_PAGE_UP:
+			scroll_up(self, ctx, page);
+			return 1;
+		case GP_KEY_PAGE_DOWN:
+			scroll_down(self, page);
+			return 1;
+		case GP_KEY_HOME:
+			scroll_up(self, ctx, SIZE_MAX);
+			return 1;
+		case GP_KEY_END:
+			scroll_set(self, 0);
+			return 1;
+		}
+	break;
+	case GP_EV_REL:
+		if (ev->code != GP_EV_REL_WHEEL)
+			return 0;
+
+		if (ev->val > 0)
+			scroll_up(self, ctx, (size_t)ev->val * WHEEL_ROWS);
+		else
+			scroll_down(self, (size_t)-ev->val * WHEEL_ROWS);
+
+		return 1;
+	}
+
+	return 0;
 }
 
 enum keys {
@@ -537,6 +688,7 @@ struct gp_widget_ops gp_widget_log_ops = {
 	.min_w = min_w,
 	.min_h = min_h,
 	.render = render,
+	.event = event,
 	.free = free_,
 	.from_json = json_to_log,
 	.id = "log",
@@ -548,6 +700,7 @@ void gp_widget_log_line_append(gp_widget *self, const gp_widget_log_line *line)
 	struct gp_widget_log *log = GP_WIDGET_PAYLOAD(self);
 	size_t prefix_len = line->prefix ? strlen(line->prefix) + 1 : 0;
 	size_t text_len = strlen(line->text) + 1;
+	const gp_widget_render_ctx *ctx = gp_widgets_render_ctx();
 	struct log_entry *entry;
 
 	GP_DEBUG(3, "Appending to log widget (%p) '%s'", self, line->text);
@@ -574,6 +727,14 @@ void gp_widget_log_line_append(gp_widget *self, const gp_widget_log_line *line)
 	log->logs[idx] = entry;
 	log->stamp_chars = -1;
 
+	/* Keep the scrolled view in place, the new line is added below it */
+	if (log->scroll_rows && self->w > 2 * ctx->padd) {
+		struct layout layout;
+
+		layout_init(&layout, self, ctx, self->w - 2 * ctx->padd);
+		log->scroll_rows += line_rows(&layout, &entry->line);
+	}
+
 	gp_widget_redraw(self);
 }
 
@@ -582,6 +743,14 @@ void gp_widget_log_append(gp_widget *self, const char *text)
 	gp_widget_log_line line = {.text = text};
 
 	gp_widget_log_line_append(self, &line);
+}
+
+size_t gp_widget_log_scroll_rows(gp_widget *self)
+{
+	GP_WIDGET_TYPE_ASSERT(self, GP_WIDGET_LOG, 0);
+	struct gp_widget_log *log = GP_WIDGET_PAYLOAD(self);
+
+	return log->scroll_rows;
 }
 
 size_t gp_widget_log_lines(gp_widget *self)

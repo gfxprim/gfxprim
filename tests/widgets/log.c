@@ -329,6 +329,185 @@ static int log_json(void)
 	return TST_PASSED;
 }
 
+static gp_text_style scroll_font = GP_DEFAULT_TEXT_STYLE;
+
+static gp_widget_render_ctx scroll_ctx = {
+	.pixel_type = GP_PIXEL_RGB888,
+	.font = &scroll_font,
+	.font_bold = &scroll_font,
+	.font_mono = &scroll_font,
+	.font_mono_bold = &scroll_font,
+};
+
+static int send_scroll_key(gp_widget *log, int key)
+{
+	gp_event ev = {
+		.type = GP_EV_KEY,
+		.code = GP_EV_KEY_DOWN,
+		.key = {.key = key},
+		.st = &events_state,
+	};
+
+	return gp_widget_ops_event(log, &scroll_ctx, &ev);
+}
+
+static int send_wheel(gp_widget *log, int val)
+{
+	gp_event ev = {
+		.type = GP_EV_REL,
+		.code = GP_EV_REL_WHEEL,
+		.val = val,
+		.st = &events_state,
+	};
+
+	return gp_widget_ops_event(log, &scroll_ctx, &ev);
+}
+
+static int check_scroll(gp_widget *log, size_t exp, const char *what)
+{
+	size_t rows = gp_widget_log_scroll_rows(log);
+
+	if (rows != exp) {
+		tst_msg("Scrolled %zu rows after %s expected %zu", rows, what, exp);
+		return 1;
+	}
+
+	return 0;
+}
+
+static void append_lines(gp_widget *log, unsigned int cnt)
+{
+	unsigned int i;
+	char buf[32];
+
+	for (i = 0; i < cnt; i++) {
+		snprintf(buf, sizeof(buf), "line %u", i);
+		gp_widget_log_append(log, buf);
+	}
+}
+
+/*
+ * A log with 20 short lines in a widget 5 rows high, the lines do not wrap.
+ */
+static int log_scroll(void)
+{
+	gp_widget *log;
+	gp_pixmap *pixmap;
+	gp_offset offset = {};
+	int fail = 0;
+
+	pixmap = gp_pixmap_alloc(1000, 1000, GP_PIXEL_RGB888);
+	if (!pixmap) {
+		tst_msg("Pixmap allocation failure");
+		return TST_UNTESTED;
+	}
+
+	scroll_ctx.buf = pixmap;
+
+	log = gp_widget_log_new(0, 80, 5, 20);
+	if (!log) {
+		tst_msg("Allocation failure");
+		gp_pixmap_free(pixmap);
+		return TST_FAILED;
+	}
+
+	log->w = 200;
+	log->h = 5 * gp_text_ascent(&scroll_font);
+
+	/* Nothing to scroll */
+	send_scroll_key(log, GP_KEY_PAGE_UP);
+	fail += check_scroll(log, 0, "page up in an empty log");
+
+	append_lines(log, 20);
+
+	if (!send_scroll_key(log, GP_KEY_PAGE_UP)) {
+		tst_msg("Page up not handled");
+		fail++;
+	}
+
+	/* A page keeps one row of context */
+	fail += check_scroll(log, 4, "page up");
+
+	send_scroll_key(log, GP_KEY_UP);
+	fail += check_scroll(log, 5, "up");
+
+	send_scroll_key(log, GP_KEY_HOME);
+	fail += check_scroll(log, 15, "home");
+
+	send_scroll_key(log, GP_KEY_UP);
+	fail += check_scroll(log, 15, "up at the top");
+
+	send_scroll_key(log, GP_KEY_DOWN);
+	fail += check_scroll(log, 14, "down");
+
+	send_scroll_key(log, GP_KEY_PAGE_DOWN);
+	fail += check_scroll(log, 10, "page down");
+
+	send_scroll_key(log, GP_KEY_END);
+	fail += check_scroll(log, 0, "end");
+
+	send_scroll_key(log, GP_KEY_DOWN);
+	fail += check_scroll(log, 0, "down at the bottom");
+
+	if (!send_wheel(log, 1)) {
+		tst_msg("Wheel not handled");
+		fail++;
+	}
+
+	fail += check_scroll(log, 3, "wheel up");
+
+	/* The context is valid only during the call, e.g. a frame passes a copy */
+	gp_widget_render_ctx ctx = scroll_ctx;
+
+	gp_widget_ops_render(log, &offset, &ctx, 0);
+	/* The appended lines would wrap with this */
+	ctx.padd = 80;
+
+	/* Appended lines do not move the scrolled view */
+	append_lines(log, 2);
+	fail += check_scroll(log, 5, "append while scrolled");
+
+	send_wheel(log, -1);
+	fail += check_scroll(log, 2, "wheel down");
+
+	send_wheel(log, -5);
+	fail += check_scroll(log, 0, "wheel down past the bottom");
+
+	/* Lines appended at the bottom do not scroll a log that follows them */
+	append_lines(log, 1);
+	fail += check_scroll(log, 0, "append at the bottom");
+
+	/* Keys with modifiers are left to the application */
+	state_press(GP_KEY_LEFT_CTRL);
+	if (send_scroll_key(log, GP_KEY_UP)) {
+		tst_msg("Ctrl+Up handled");
+		fail++;
+	}
+	fail += check_scroll(log, 0, "ctrl+up");
+	state_release(GP_KEY_LEFT_CTRL);
+
+	/* Other keys are not handled */
+	if (send_scroll_key(log, GP_KEY_A)) {
+		tst_msg("Key A handled");
+		fail++;
+	}
+
+	/*
+	 * Scrolled to the top of a full log, appended lines drop the oldest
+	 * ones and the view is clamped to the top on the next render.
+	 */
+	send_scroll_key(log, GP_KEY_HOME);
+	fail += check_scroll(log, 15, "home");
+	append_lines(log, 10);
+	gp_widget_ops_render(log, &offset, &scroll_ctx, 0);
+	fail += check_scroll(log, 15, "render after dropped lines");
+
+	gp_widget_free(log);
+	gp_pixmap_free(pixmap);
+
+	return fail ? TST_FAILED : TST_PASSED;
+}
+
 const struct tst_suite tst_suite = {
 	.suite_name = "log testsuite",
 	.tests = {
@@ -355,6 +534,9 @@ const struct tst_suite tst_suite = {
 		{.name = "log json",
 		 .tst_fn = log_json,
 		 .flags = TST_CHECK_MALLOC},
+
+		{.name = "log scroll",
+		 .tst_fn = log_scroll},
 
 		{.name = NULL},
 	}

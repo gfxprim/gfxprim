@@ -198,6 +198,7 @@ gp_widget_log_lines
 gp_widget_log_new
 gp_widget_log_ops
 gp_widget_log_prefix_set
+gp_widget_log_scroll_rows
 gp_widget_log_stamp_fmt_set
 gp_widget_log_stamp_set
 gp_widget_log_stamp_style_set
