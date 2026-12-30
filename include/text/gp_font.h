@@ -361,6 +361,26 @@ typedef enum gp_font_ucode_block {
 	GP_UCODE_SUP_PICTOGRAPHS = 0x80000,
 	/** @brief Currency symbols 0x20a0 - 0x20cf */
 	GP_UCODE_CURRENCY = 0x100000,
+	/**
+	 * @brief Icons unicode has no character for 0xf0000 - 0xf003f
+	 *
+	 * This is a private use range, the codepoints are meaningful only in
+	 * the fonts that set this flag:
+	 *
+	 * | codepoint |   icon    |
+	 * |-----------|-----------|
+	 * |  0xf0000  | terminal  |
+	 * |  0xf0001  | code      |
+	 * |  0xf0002  | rss       |
+	 * |  0xf0003  | code fork |
+	 * |  0xf0004  | power off |
+	 * |  0xf0005  | eye slash |
+	 * |  0xf0006  | server    |
+	 * |  0xf0007  | database  |
+	 * |  0xf0008  | twitter   |
+	 * |  0xf0009  | github    |
+	 */
+	GP_UCODE_PRIVATE_ICONS = 0x200000,
 } gp_font_ucode_block;
 
 /**

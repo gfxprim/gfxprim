@@ -153,6 +153,8 @@ const char *gp_font_ucode_block_name(enum gp_font_ucode_block block)
 		return "Supplemental Symbols and Pictographs";
 	case GP_UCODE_CURRENCY:
 		return "Currency Symbols";
+	case GP_UCODE_PRIVATE_ICONS:
+		return "Private Use Icons";
 	}
 
 	return "???";
