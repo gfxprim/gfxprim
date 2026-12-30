@@ -11,33 +11,29 @@
 #include <widgets/gp_widget_render.h>
 #include "gp_widgets_internal.h"
 
-static gp_size text_size(gp_size add_size, const gp_text_style *style,
-                         const char *str, size_t len)
+/*
+ * Returns how many bytes of the text fit into the width with dots after them.
+ */
+static size_t fit_bytes(const gp_text_style *style, gp_size w, const char *str)
 {
-	return add_size + gp_text_width_len(style, GP_TEXT_BOX_ADVANCE, str, len);
-}
+	const char *next = str;
+	size_t bytes = 0;
+	uint32_t ch = gp_utf8_next(&next);
 
-static size_t max_chars(const gp_text_style *style, gp_size w, const char *str)
-{
-	/* The dots after the text are drawn with their bearing */
-	gp_size dots_size = gp_text_width(style, GP_TEXT_BOX_BEARING, "...");
-	size_t left = 0, right = strlen(str);
+	/* The dots are drawn with their bearing, the first letter without it */
+	gp_size width = gp_text_width(style, GP_TEXT_BOX_BEARING, "...") -
+	                gp_glyph_bearing_x(style, ch);
 
-	for (;;) {
-		size_t mid = (left + right)/2;
+	for (; ch; ch = gp_utf8_next(&next)) {
+		width += gp_glyph_advance_x(style, ch);
 
-		if (w > text_size(dots_size, style, str, mid))
-			left = mid;
-		else
-			right = mid;
+		if (width > w)
+			break;
 
-		if (left >= right - 1) {
-			if (text_size(dots_size, style, str, right) <= w)
-				return right;
-			else
-				return left;
-		}
+		bytes = next - str;
 	}
+
+	return bytes;
 }
 
 void gp_text_fit(gp_pixmap *pix, const gp_text_style *style,
@@ -47,13 +43,13 @@ void gp_text_fit(gp_pixmap *pix, const gp_text_style *style,
 	gp_size text_w = gp_text_width(style, GP_TEXT_BOX, str);
 
 	if (text_w > w) {
-		int chars = max_chars(style, w, str);
+		int bytes = fit_bytes(style, w, str);
 
 		align &= ~GP_ALIGN_HORIZ;
 		align |= GP_ALIGN_RIGHT;
 
 		gp_print(pix, style, x, y, align, fg_color, bg_color,
-			 "%.*s...", chars, str);
+			 "%.*s...", bytes, str);
 		//gp_hline_xyw(pix, x, y, w, 0xff0000);
 		return;
 	}

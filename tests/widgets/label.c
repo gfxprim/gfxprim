@@ -203,6 +203,46 @@ static int text_fit_bearing(void)
 	return fail ? TST_FAILED : TST_PASSED;
 }
 
+/*
+ * All the characters look the same so the shortened texts have to look the same
+ * as well, regardless of how many bytes the characters have.
+ */
+static int text_fit_utf8(void)
+{
+	const char *ascii = "aaaaaaaa";
+	const char *utf8 = "a\xc3\xa1\xe2\x82\xac" "a\xc3\xa1\xe2\x82\xac" "a\xc3\xa1";
+	gp_pixmap *exp = gp_pixmap_alloc(60, 10, GP_PIXEL_RGB888);
+	gp_pixmap *res = gp_pixmap_alloc(60, 10, GP_PIXEL_RGB888);
+	gp_size w;
+	int fail = 0;
+
+	if (!exp || !res) {
+		tst_msg("Allocation failure");
+		fail++;
+		goto exit;
+	}
+
+	for (w = 12; w <= gp_text_width(&bearing_font, GP_TEXT_BOX, ascii); w++) {
+		gp_fill(exp, 0xffffff);
+		gp_fill(res, 0xffffff);
+
+		gp_text_fit(exp, &bearing_font, 0, 0, w, GP_ALIGN_RIGHT | GP_VALIGN_BELOW,
+		            0x000000, 0xffffff, ascii);
+		gp_text_fit(res, &bearing_font, 0, 0, w, GP_ALIGN_RIGHT | GP_VALIGN_BELOW,
+		            0x000000, 0xffffff, utf8);
+
+		if (memcmp(exp->pixels, res->pixels, exp->bytes_per_row * exp->h)) {
+			tst_msg("Multibyte text cut differently in %u pixels", w);
+			fail++;
+		}
+	}
+
+exit:
+	gp_pixmap_free(exp);
+	gp_pixmap_free(res);
+	return fail ? TST_FAILED : TST_PASSED;
+}
+
 const struct tst_suite tst_suite = {
 	.suite_name = "label testsuite",
 	.tests = {
@@ -224,6 +264,9 @@ const struct tst_suite tst_suite = {
 
 		{.name = "text fit bearing",
 		 .tst_fn = text_fit_bearing},
+
+		{.name = "text fit utf8",
+		 .tst_fn = text_fit_utf8},
 
 		{.name = NULL},
 	}
