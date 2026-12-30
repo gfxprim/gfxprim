@@ -425,6 +425,14 @@ static int cursor_at_end(gp_widget *self)
 	return tbox->cur_pos.bytes == gp_vec_strlen(tbox->buf);
 }
 
+static void del_reset_view(gp_widget *self)
+{
+	struct tbox_payload *tbox = GP_WIDGET_PAYLOAD(self);
+
+	if (cursor_at_end(self))
+		tbox->off_left = gp_utf8_pos_first();
+}
+
 static int cursor_at_home(gp_widget *self)
 {
 	struct tbox_payload *tbox = GP_WIDGET_PAYLOAD(self);
@@ -616,6 +624,7 @@ static void key_backspace(gp_widget *self)
 	size_t bytes = tbox->cur_pos.bytes;
 	gp_utf8_pos_move(tbox->buf, &tbox->cur_pos, -1);
 	tbox->buf = gp_vec_del(tbox->buf, tbox->cur_pos.bytes, bytes - tbox->cur_pos.bytes);
+	del_reset_view(self);
 ret:
 	send_edit_event(self);
 	gp_widget_redraw(self);
@@ -640,6 +649,7 @@ static void key_delete(gp_widget *self)
 		return;
 
 	tbox->buf = gp_vec_del(tbox->buf, off, len);
+	del_reset_view(self);
 ret:
 	send_edit_event(self);
 	gp_widget_redraw(self);
@@ -1514,6 +1524,7 @@ void gp_widget_tbox_del(gp_widget *self, ssize_t off,
 
 	tbox->buf = new_buf;
 	tbox->cur_pos = cur_pos;
+	del_reset_view(self);
 
 	send_set_event(self);
 	gp_widget_redraw(self);

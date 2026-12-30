@@ -1553,6 +1553,93 @@ exit:
 	return ret;
 }
 
+/* Checks that the view is the same as if the text was just set */
+static int check_view(gp_widget *tbox, const char *what)
+{
+	char text[64];
+	size_t pos, exp_pos;
+
+	view_render(tbox);
+	pos = click_left_edge(tbox);
+
+	snprintf(text, sizeof(text), "%s", gp_widget_tbox_text(tbox));
+	gp_widget_tbox_set(tbox, text);
+	view_render(tbox);
+	exp_pos = click_left_edge(tbox);
+
+	gp_widget_tbox_cursor_set(tbox, 0, GP_SEEK_END);
+	view_render(tbox);
+
+	if (pos != exp_pos) {
+		tst_msg("View starts at %zu after %s expected %zu", pos, what, exp_pos);
+		return 1;
+	}
+
+	return 0;
+}
+
+/*
+ * Deleting the end of a text that does not fit has to keep the tbox full.
+ */
+static int tbox_view_delete(void)
+{
+	gp_pixmap *pixmap;
+	gp_widget *tbox;
+	int i, fail = 0;
+	size_t pos;
+
+	pixmap = gp_pixmap_alloc(1000, 100, GP_PIXEL_RGB888);
+	if (!pixmap) {
+		tst_msg("Pixmap allocation failure");
+		return TST_UNTESTED;
+	}
+
+	view_ctx.buf = pixmap;
+
+	tbox = gp_widget_tbox_new("0123456789 abcdefghij klmnopqrst uvwxyz", 0, 10, 0, NULL, 0);
+	if (!tbox) {
+		tst_msg("Allocation failure");
+		gp_pixmap_free(pixmap);
+		return TST_FAILED;
+	}
+
+	tbox->w = gp_text_wbbox(&view_font, "0123456789");
+	tbox->h = gp_text_height(&view_font);
+
+	view_render(tbox);
+
+	for (i = 0; i < 3; i++) {
+		send_keypress(tbox, GP_KEY_BACKSPACE);
+		view_render(tbox);
+	}
+
+	fail += check_view(tbox, "backspace");
+
+	gp_widget_tbox_del(tbox, -2, GP_SEEK_END, 2);
+	fail += check_view(tbox, "tbox_del()");
+
+	gp_widget_tbox_cursor_set(tbox, -2, GP_SEEK_END);
+	send_keypress(tbox, GP_KEY_DELETE);
+	send_keypress(tbox, GP_KEY_DELETE);
+	fail += check_view(tbox, "delete");
+
+	/* The view does not move when there is a text after the cursor */
+	pos = click_left_edge(tbox);
+	gp_widget_tbox_cursor_set(tbox, 3, GP_SEEK_CUR);
+	send_keypress(tbox, GP_KEY_DELETE);
+	view_render(tbox);
+
+	if (click_left_edge(tbox) != pos) {
+		tst_msg("View moved after delete in the middle");
+		fail++;
+	}
+
+	gp_widget_free(tbox);
+	gp_pixmap_free(pixmap);
+
+	return fail ? TST_FAILED : TST_PASSED;
+}
+
 /*
  * Resizing the history keeps the newest texts, size 0 disables it.
  */
@@ -1744,6 +1831,9 @@ const struct tst_suite tst_suite = {
 
 		{.name = "tbox view shorter text",
 		 .tst_fn = tbox_view_shorter_text},
+
+		{.name = "tbox view delete",
+		 .tst_fn = tbox_view_delete},
 
 		{.name = "tbox history resize",
 		 .tst_fn = tbox_history_resize,
