@@ -34,11 +34,20 @@
 struct rar_priv {
 	gp_io *io;
 	struct archive *a;
-	/* Current position in the container */
+	/* Current position in the container, counts only images */
 	size_t pos;
+	/*
+	 * Indexes of the archive entries to start looking for an image at for
+	 * each known position. Entries that can't be loaded are skipped.
+	 */
+	size_t *entries;
 
+	/* Index of the entry that is being loaded */
+	size_t cur_entry;
 	/* Number of entry headers read from the archive */
 	size_t a_pos;
+	/* Set once there are no more entries in the archive */
+	int a_eof;
 	/* Set if data of the entry a_pos - 1 can be read from the archive */
 	int entry_open;
 	/* Offset in the entry data the archive is at */
@@ -106,11 +115,21 @@ gp_container *gp_init_rar(gp_io *io)
 
 	priv->pos = 0;
 	priv->a_pos = 0;
+	priv->a_eof = 0;
 	priv->entry_open = 0;
 	priv->io = io;
+	priv->entries = gp_vec_new(1, sizeof(size_t));
+
+	if (!priv->entries) {
+		free(ret);
+		errno = ENOMEM;
+		return NULL;
+	}
+
 	priv->a = new_archive(priv);
 
 	if (!priv->a) {
+		gp_vec_free(priv->entries);
 		free(ret);
 		errno = ENOMEM;
 		return NULL;
@@ -159,6 +178,7 @@ static int rar_reopen(struct rar_priv *priv)
 
 	priv->a = a;
 	priv->a_pos = 0;
+	priv->a_eof = 0;
 	priv->entry_open = 0;
 
 	return 0;
@@ -167,10 +187,21 @@ static int rar_reopen(struct rar_priv *priv)
 static int rar_next_header(struct rar_priv *priv)
 {
 	struct archive_entry *a_entry;
+	int ret;
 
 	priv->entry_open = 0;
 
-	if (archive_read_next_header(priv->a, &a_entry) != ARCHIVE_OK) {
+	if (priv->a_eof)
+		return ENOENT;
+
+	ret = archive_read_next_header(priv->a, &a_entry);
+	if (ret == ARCHIVE_EOF) {
+		GP_DEBUG(1, "No more entries in the archive");
+		priv->a_eof = 1;
+		return ENOENT;
+	}
+
+	if (ret != ARCHIVE_OK) {
 		GP_DEBUG(1, "libarchive: %s", archive_error_string(priv->a));
 		return EIO;
 	}
@@ -204,7 +235,7 @@ static int rar_move_forward(struct rar_priv *priv, size_t where)
 }
 
 /*
- * Makes sure that the entry at the current position is open.
+ * Makes sure that the current entry is open.
  *
  * If it's already open, e.g. because only the image header was loaded, there is
  * nothing to do.
@@ -213,16 +244,16 @@ static int rar_open_entry(struct rar_priv *priv)
 {
 	int ret;
 
-	if (priv->entry_open && priv->a_pos == priv->pos + 1)
+	if (priv->entry_open && priv->a_pos == priv->cur_entry + 1)
 		return 0;
 
-	if (priv->a_pos > priv->pos) {
+	if (priv->a_pos > priv->cur_entry) {
 		ret = rar_reopen(priv);
 		if (ret)
 			return ret;
 	}
 
-	return rar_move_forward(priv, priv->pos + 1);
+	return rar_move_forward(priv, priv->cur_entry + 1);
 }
 
 struct entry_io {
@@ -353,18 +384,9 @@ static off_t entry_seek(gp_io *self, off_t off, enum gp_seek_whence whence)
 	return eio->pos;
 }
 
-static int load_cur(gp_container *self, gp_pixmap **img,
-                    gp_image_info *image_info, gp_progress_cb *callback)
+static int load_entry(struct rar_priv *priv, gp_pixmap **img,
+                      gp_image_info *image_info, gp_progress_cb *callback)
 {
-	struct rar_priv *priv = GP_CONTAINER_PRIV(self);
-	int ret;
-
-	ret = rar_open_entry(priv);
-	if (ret) {
-		errno = ret;
-		return 1;
-	}
-
 	struct entry_io eio = {
 		.io = {
 			.read = entry_read,
@@ -377,17 +399,83 @@ static int load_cur(gp_container *self, gp_pixmap **img,
 }
 
 /*
+ * Called when image at the current position was loaded from the current entry.
+ */
+static int record_entry(struct rar_priv *priv)
+{
+	size_t next = priv->pos + 1;
+
+	priv->entries[priv->pos] = priv->cur_entry;
+
+	if (next < gp_vec_len(priv->entries)) {
+		if (priv->entries[next] > priv->cur_entry)
+			return 0;
+
+		/* We had to skip more entries than expected */
+		gp_vec_truncate(priv->entries, next);
+	}
+
+	return !GP_VEC_APPEND(priv->entries, priv->cur_entry + 1);
+}
+
+/*
+ * Loads image at the current position, entries that are not images or fail to
+ * load are skipped.
+ *
+ * If there are no more images in the archive errno is set to 0.
+ */
+static int load_cur(gp_container *self, gp_pixmap **img,
+                    gp_image_info *image_info, gp_progress_cb *callback)
+{
+	struct rar_priv *priv = GP_CONTAINER_PRIV(self);
+	int ret;
+
+	if (img)
+		*img = NULL;
+
+	for (priv->cur_entry = priv->entries[priv->pos];; priv->cur_entry++) {
+		ret = rar_open_entry(priv);
+		if (ret) {
+			errno = ret == ENOENT ? 0 : ret;
+			return 1;
+		}
+
+		if (!load_entry(priv, img, image_info, callback))
+			break;
+
+		if (errno == ECANCELED)
+			return 1;
+
+		GP_DEBUG(1, "Skipping entry %zu", priv->cur_entry);
+	}
+
+	if (record_entry(priv))
+		GP_WARN("Failed to grow entries vector");
+
+	return 0;
+}
+
+/*
  * If the position is before the entry the archive is at the archive is reopened
  * only if the entry data are needed.
  */
 static int rar_seek_to(gp_container *self, size_t where)
 {
 	struct rar_priv *priv = GP_CONTAINER_PRIV(self);
+	size_t next;
 	int ret;
 
-	ret = rar_move_forward(priv, where);
-	if (ret)
-		return ret;
+	/* We do not know which entries are images until we load them */
+	while (gp_vec_len(priv->entries) <= where) {
+		next = *GP_VEC_LAST(priv->entries) + 1;
+
+		ret = rar_move_forward(priv, next);
+		if (ret)
+			return ret;
+
+		if (!GP_VEC_APPEND(priv->entries, next))
+			return ENOMEM;
+	}
 
 	priv->pos = where;
 	self->cur_img = where;
@@ -427,11 +515,10 @@ static gp_pixmap *rar_load_next(gp_container *self, gp_progress_cb *callback)
 	struct rar_priv *priv = GP_CONTAINER_PRIV(self);
 	gp_pixmap *img = NULL;
 
-	load_cur(self, &img, NULL, callback);
+	if (load_cur(self, &img, NULL, callback))
+		return NULL;
 
-	/* Do not move after the last entry */
-	if (priv->a_pos > priv->pos)
-		self->cur_img = ++priv->pos;
+	self->cur_img = ++priv->pos;
 
 	return img;
 }
@@ -441,6 +528,7 @@ static void rar_close(gp_container *self)
 	struct rar_priv *priv = GP_CONTAINER_PRIV(self);
 
 	archive_read_free(priv->a);
+	gp_vec_free(priv->entries);
 	gp_io_close(priv->io);
 	free(self);
 }

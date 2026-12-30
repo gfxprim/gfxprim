@@ -236,6 +236,109 @@ end:
 #define RAR4_FLAGS TST_TMPDIR
 #define RAR5_FLAGS (TST_TMPDIR | TST_MALLOC_CANARIES)
 
+static int check_no_more(gp_container *rar)
+{
+	gp_pixmap *img;
+
+	errno = EINVAL;
+
+	img = gp_container_load(rar, NULL);
+	if (img) {
+		tst_msg("Loaded image after the last one");
+		gp_pixmap_free(img);
+		return 1;
+	}
+
+	if (errno) {
+		tst_msg("Wrong errno %d (%s) expected 0", errno, strerror(errno));
+		return 1;
+	}
+
+	return 0;
+}
+
+/*
+ * The archive consists of:
+ *
+ * text.txt, first.jpg, truncated.ppm, note.txt, last.jpg, end.txt
+ *
+ * The header of the truncated.ppm is valid, but the image fails to load.
+ */
+static int test_skip(const char *path)
+{
+	static const struct img_size trunc = {50, 50};
+	int ret = TST_FAILED;
+	gp_container *rar;
+
+	rar = open_rar(path, &ret);
+	if (!rar)
+		return ret;
+
+	if (check_info(rar, &jpegs[0]) || check_load(rar, &jpegs[0]))
+		goto end;
+
+	if (gp_container_seek(rar, 1, GP_SEEK_CUR)) {
+		tst_msg("Failed to seek forward: %s", strerror(errno));
+		goto end;
+	}
+
+	if (check_info(rar, &trunc) || check_load(rar, &jpegs[1]) ||
+	    check_info(rar, &jpegs[1]))
+		goto end;
+
+	if (rar->cur_img != 1) {
+		tst_msg("Wrong position %u expected 1", rar->cur_img);
+		goto end;
+	}
+
+	if (gp_container_seek(rar, 1, GP_SEEK_CUR)) {
+		tst_msg("Failed to seek after the last image: %s", strerror(errno));
+		goto end;
+	}
+
+	if (check_no_more(rar) || check_no_more(rar))
+		goto end;
+
+	if (!gp_container_seek(rar, 100, GP_SEEK_CUR)) {
+		tst_msg("Seek after the archive end succeeded");
+		goto end;
+	}
+
+	if (gp_container_seek(rar, 1, GP_SEEK_SET) || check_load(rar, &jpegs[1]))
+		goto end;
+
+	if (gp_container_seek(rar, 0, GP_SEEK_SET) || check_load(rar, &jpegs[0]))
+		goto end;
+
+	ret = TST_PASSED;
+end:
+	gp_container_close(rar);
+	return ret;
+}
+
+static int test_no_images(const char *path)
+{
+	int ret = TST_FAILED;
+	gp_container *rar;
+
+	rar = open_rar(path, &ret);
+	if (!rar)
+		return ret;
+
+	if (!check_no_more(rar))
+		ret = TST_PASSED;
+
+	gp_container_close(rar);
+	return ret;
+}
+
+#define RAR_FILE_TEST(desc, file, fn, test_flags) \
+	{.name = desc, \
+	 .tst_fn = fn, \
+	 .res_path = "data/rar/valid/" file, \
+	 .data = file, \
+	 .flags = test_flags}
+
 #define RAR_TEST(desc, file, sizes, test_flags) \
 	{.name = "Load " desc, \
 	 .tst_fn = test_load, \
@@ -256,6 +359,10 @@ const struct tst_suite tst_suite = {
 		RAR_TEST("RAR5 stored", "rar5-stored.rar", jpegs, RAR5_FLAGS),
 		RAR_TEST("RAR5 compressed", "rar5-compressed.rar", jpegs_ppm, RAR5_FLAGS),
 		RAR_TEST("RAR5 solid", "rar5-solid.rar", jpegs_ppm, RAR5_FLAGS),
+		RAR_FILE_TEST("Skip non-images RAR4", "rar4-mixed.rar", test_skip, RAR4_FLAGS),
+		RAR_FILE_TEST("Skip non-images RAR5", "rar5-mixed.rar", test_skip, RAR5_FLAGS),
+		RAR_FILE_TEST("Skip non-images RAR5 solid", "rar5-mixed-solid.rar", test_skip, RAR5_FLAGS),
+		RAR_FILE_TEST("Load RAR with no images", "rar5-no-images.rar", test_no_images, RAR5_FLAGS),
 		{.name = NULL},
 	}
 };
