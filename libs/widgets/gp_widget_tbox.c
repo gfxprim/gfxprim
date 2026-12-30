@@ -53,7 +53,6 @@ struct tbox_payload {
 
 	/* Cursor position */
 	gp_utf8_pos cur_pos;
-	gp_utf8_pos cur_pos_saved;
 	/* Offset on left size, part of a string that is not shown */
 	gp_utf8_pos off_left;
 
@@ -781,13 +780,17 @@ static void clipboard_event(gp_widget *self)
 
 static int is_delim(struct tbox_payload *tbox, char c)
 {
+	/* Multibyte UTF-8 characters are never delimiters */
+	if ((unsigned char)c >= 0x80)
+		return 0;
+
 	if (tbox->delim)
 		return !filter(tbox->delim, c);
 
 	return isspace(c);
 }
 
-static void sel_substr_cycle(gp_widget *self, gp_utf8_pos cur_pos, int cur_save_restore)
+static void sel_substr_cycle(gp_widget *self, gp_utf8_pos cur_pos)
 {
 	struct tbox_payload *tbox = GP_WIDGET_PAYLOAD(self);
 	gp_utf8_pos left = cur_pos, right = cur_pos;
@@ -797,12 +800,7 @@ static void sel_substr_cycle(gp_widget *self, gp_utf8_pos cur_pos, int cur_save_
 
 	if (is_all_sel(self)) {
 		sel_clr(self);
-
-		if (cur_save_restore)
-			tbox->cur_pos = tbox->cur_pos_saved;
-		else
-			tbox->cur_pos = cur_pos;
-
+		tbox->cur_pos = cur_pos;
 		return;
 	}
 
@@ -818,12 +816,113 @@ static void sel_substr_cycle(gp_widget *self, gp_utf8_pos cur_pos, int cur_save_
 	while (tbox->buf[right.bytes] && !is_delim(tbox, tbox->buf[right.bytes]))
 		gp_utf8_pos_move(tbox->buf, &right, 1);
 
-	if (cur_save_restore)
-		tbox->cur_pos_saved = tbox->cur_pos;
-
 	tbox->cur_pos = right;
 	tbox->sel_left = left;
 	tbox->sel_right = right;
+}
+
+/*
+ * Returns the start of the word left of the position, delimiters between the
+ * position and the word are skipped. The hidden text is a single word.
+ */
+static gp_utf8_pos word_left(struct tbox_payload *tbox, gp_utf8_pos pos)
+{
+	if (is_hidden(tbox))
+		return gp_utf8_pos_first();
+
+	while (pos.bytes > 0 && is_delim(tbox, tbox->buf[pos.bytes-1]))
+		gp_utf8_pos_move(tbox->buf, &pos, -1);
+
+	while (pos.bytes > 0 && !is_delim(tbox, tbox->buf[pos.bytes-1]))
+		gp_utf8_pos_move(tbox->buf, &pos, -1);
+
+	return pos;
+}
+
+/*
+ * Returns the start of the next word right of the position, i.e. delimiters
+ * belong to the word before them, so that word_left() stops at the same
+ * positions. The hidden text is a single word.
+ */
+static gp_utf8_pos word_right(struct tbox_payload *tbox, gp_utf8_pos pos)
+{
+	if (is_hidden(tbox))
+		return gp_utf8_pos_last(tbox->buf);
+
+	while (tbox->buf[pos.bytes] && !is_delim(tbox, tbox->buf[pos.bytes]))
+		gp_utf8_pos_move(tbox->buf, &pos, 1);
+
+	while (tbox->buf[pos.bytes] && is_delim(tbox, tbox->buf[pos.bytes]))
+		gp_utf8_pos_move(tbox->buf, &pos, 1);
+
+	return pos;
+}
+
+/* Ctrl+left and ctrl+right, with shift the selection is extended */
+static void key_word_move(gp_widget *self, int dir, int shift)
+{
+	struct tbox_payload *tbox = GP_WIDGET_PAYLOAD(self);
+	gp_utf8_pos anchor = tbox->cur_pos;
+	gp_utf8_pos pos;
+
+	if (dir < 0)
+		pos = word_left(tbox, tbox->cur_pos);
+	else
+		pos = word_right(tbox, tbox->cur_pos);
+
+	if (shift && !is_hidden(tbox)) {
+		/* The selection end that the cursor is not at stays */
+		if (is_sel(tbox)) {
+			if (gp_utf8_pos_eq(tbox->cur_pos, tbox->sel_left))
+				anchor = tbox->sel_right;
+			else
+				anchor = tbox->sel_left;
+		}
+
+		tbox->sel_left = gp_utf8_pos_min(anchor, pos);
+		tbox->sel_right = gp_utf8_pos_max(anchor, pos);
+	} else {
+		sel_clr(self);
+	}
+
+	tbox->cur_pos = pos;
+	gp_widget_redraw(self);
+	clear_alert(self);
+}
+
+/* Ctrl+backspace and ctrl+delete, a selection is deleted instead if there is one */
+static void key_word_del(gp_widget *self, int dir)
+{
+	struct tbox_payload *tbox = GP_WIDGET_PAYLOAD(self);
+	gp_utf8_pos pos, left, right;
+	char *new_buf;
+
+	if (sel_del(self))
+		goto ret;
+
+	if (dir < 0)
+		pos = word_left(tbox, tbox->cur_pos);
+	else
+		pos = word_right(tbox, tbox->cur_pos);
+
+	if (gp_utf8_pos_eq(pos, tbox->cur_pos)) {
+		schedule_alert(self);
+		return;
+	}
+
+	left = gp_utf8_pos_min(pos, tbox->cur_pos);
+	right = gp_utf8_pos_max(pos, tbox->cur_pos);
+
+	new_buf = gp_vec_del(tbox->buf, left.bytes, right.bytes - left.bytes);
+	if (!new_buf)
+		return;
+
+	tbox->buf = new_buf;
+	tbox->cur_pos = left;
+	del_reset_view(self);
+ret:
+	send_edit_event(self);
+	gp_widget_redraw(self);
 }
 
 static int mouse_click(gp_widget *self, const gp_widget_render_ctx *ctx, int shift, gp_event *ev)
@@ -839,7 +938,7 @@ static int mouse_click(gp_widget *self, const gp_widget_render_ctx *ctx, int shi
 	gp_utf8_pos_move(tbox->buf, &cur_pos, cur_pos_chars);
 
 	if (gp_widgets_is_dclick(ev->time, tbox->last_click, ctx)) {
-		sel_substr_cycle(self, cur_pos, 0);
+		sel_substr_cycle(self, cur_pos);
 	} else {
 		if (shift) {
 			gp_utf8_pos sel_origin;
@@ -933,6 +1032,18 @@ static int event(gp_widget *self, const gp_widget_render_ctx *ctx, gp_event *ev)
 			case GP_KEY_C:
 				selection_to_clipboard(self);
 			break;
+			case GP_KEY_LEFT:
+				key_word_move(self, -1, shift);
+				return 1;
+			case GP_KEY_RIGHT:
+				key_word_move(self, 1, shift);
+				return 1;
+			case GP_KEY_BACKSPACE:
+				key_word_del(self, -1);
+				return 1;
+			case GP_KEY_DELETE:
+				key_word_del(self, 1);
+				return 1;
 			}
 
 			return 0;
@@ -984,13 +1095,6 @@ static int event(gp_widget *self, const gp_widget_render_ctx *ctx, gp_event *ev)
 			                                shift ? -1L : 1L))
 				schedule_alert(self);
 			return 1;
-		case GP_KEY_SPACE:
-			if (shift) {
-				sel_substr_cycle(self, tbox->cur_pos, 1);
-				gp_widget_redraw(self);
-				return 1;
-			}
-		break;
 		}
 
 		if (!ev->key.utf)

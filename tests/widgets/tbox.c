@@ -1623,6 +1623,11 @@ static int tbox_view_delete(void)
 	send_keypress(tbox, GP_KEY_DELETE);
 	fail += check_view(tbox, "delete");
 
+	state_press(GP_KEY_LEFT_CTRL);
+	send_keypress(tbox, GP_KEY_BACKSPACE);
+	state_release(GP_KEY_LEFT_CTRL);
+	fail += check_view(tbox, "ctrl+backspace");
+
 	/* The view does not move when there is a text after the cursor */
 	pos = click_left_edge(tbox);
 	gp_widget_tbox_cursor_set(tbox, 3, GP_SEEK_CUR);
@@ -1892,6 +1897,412 @@ exit:
 	return ret;
 }
 
+/*
+ * Sends a key that produces a character, e.g. a space, as the backends do.
+ */
+static void send_utf_keypress(gp_widget *widget, int value, uint32_t utf)
+{
+	gp_event ev_down = {
+		.type = GP_EV_KEY,
+		.code = GP_EV_KEY_DOWN,
+		.key = {.key = value, .utf = utf},
+		.st = &events_state,
+	};
+
+	gp_event ev_up = {
+		.type = GP_EV_KEY,
+		.code = GP_EV_KEY_UP,
+		.key = {.key = value},
+		.st = &events_state,
+	};
+
+	gp_widget_ops_event(widget, &dummy_ctx, &ev_down);
+	gp_widget_ops_event(widget, &dummy_ctx, &ev_up);
+}
+
+static int check_cursor(gp_widget *tbox, const char *op, size_t chars, size_t bytes)
+{
+	gp_utf8_pos val = gp_widget_tbox_cursor_get(tbox);
+
+	if (val.chars != chars || val.bytes != bytes) {
+		tst_msg("Wrong cursor %zu %zu after %s expected %zu %zu",
+		        val.chars, val.bytes, op, chars, bytes);
+		return TST_FAILED;
+	}
+
+	return TST_PASSED;
+}
+
+/*
+ * Space typed while the shift is still held after a ')' is a space, it used
+ * to select the word before the cursor.
+ */
+static int tbox_shift_space(void)
+{
+	gp_widget *tbox;
+	int ret = TST_FAILED;
+
+	tbox = gp_widget_tbox_new("", 0, 10, 0, NULL, 0);
+	if (!tbox) {
+		tst_msg("Allocation failure");
+		return TST_FAILED;
+	}
+
+	type_string(tbox, "a (b)");
+
+	state_press(GP_KEY_LEFT_SHIFT);
+	send_utf_keypress(tbox, GP_KEY_SPACE, ' ');
+	state_release(GP_KEY_LEFT_SHIFT);
+
+	if (gp_widget_tbox_sel(tbox)) {
+		tst_msg("Text selected by shift+space");
+		goto exit;
+	}
+
+	type_string(tbox, "c");
+
+	if (check_text(tbox, "a (b) c", "shift+space"))
+		goto exit;
+
+	ret = TST_PASSED;
+exit:
+	gp_widget_free(tbox);
+	return ret;
+}
+
+/*
+ * Sends the key the way the main loop does, i.e. including the focus handling.
+ */
+static void send_input_key(gp_widget *layout, int key)
+{
+	gp_event ev = {
+		.type = GP_EV_KEY,
+		.code = GP_EV_KEY_DOWN,
+		.key = {.key = key},
+		.st = &events_state,
+	};
+
+	gp_widget_input_event(layout, &dummy_ctx, &ev);
+}
+
+static int word_move(gp_widget *tbox, int key, int shift, size_t chars, size_t bytes)
+{
+	const char *op = key == GP_KEY_LEFT ? "ctrl+left" : "ctrl+right";
+
+	state_press(GP_KEY_LEFT_CTRL);
+	if (shift)
+		state_press(GP_KEY_LEFT_SHIFT);
+
+	send_input_key(tbox, key);
+
+	state_release(GP_KEY_LEFT_CTRL);
+	if (shift)
+		state_release(GP_KEY_LEFT_SHIFT);
+
+	return check_cursor(tbox, op, chars, bytes);
+}
+
+/*
+ * Ctrl+left and ctrl+right move to the start of a word and stop at the same
+ * positions.
+ */
+static int tbox_word_move(void)
+{
+	gp_widget *tbox;
+	int ret = TST_FAILED;
+
+	tbox = gp_widget_tbox_new("foo bar  baz", 0, 10, 0, NULL, 0);
+	if (!tbox) {
+		tst_msg("Allocation failure");
+		return TST_FAILED;
+	}
+
+	gp_widget_tbox_cursor_set(tbox, 0, GP_SEEK_END);
+
+	if (word_move(tbox, GP_KEY_LEFT, 0, 9, 9) ||
+	    word_move(tbox, GP_KEY_LEFT, 0, 4, 4) ||
+	    word_move(tbox, GP_KEY_LEFT, 0, 0, 0) ||
+	    word_move(tbox, GP_KEY_LEFT, 0, 0, 0) ||
+	    word_move(tbox, GP_KEY_RIGHT, 0, 4, 4) ||
+	    word_move(tbox, GP_KEY_RIGHT, 0, 9, 9) ||
+	    word_move(tbox, GP_KEY_RIGHT, 0, 12, 12) ||
+	    word_move(tbox, GP_KEY_RIGHT, 0, 12, 12))
+		goto exit;
+
+	/* From the middle of a word */
+	gp_widget_tbox_cursor_set(tbox, 5, GP_SEEK_SET);
+	if (word_move(tbox, GP_KEY_LEFT, 0, 4, 4))
+		goto exit;
+
+	gp_widget_tbox_cursor_set(tbox, 5, GP_SEEK_SET);
+	if (word_move(tbox, GP_KEY_RIGHT, 0, 9, 9))
+		goto exit;
+
+	/* A selection is cleared */
+	gp_widget_tbox_sel_set(tbox, 4, GP_SEEK_SET, 3);
+	if (word_move(tbox, GP_KEY_LEFT, 0, 4, 4) ||
+	    check_cleared(tbox, "ctrl+left", 4))
+		goto exit;
+
+	ret = TST_PASSED;
+exit:
+	gp_widget_free(tbox);
+	return ret;
+}
+
+/*
+ * Words are counted in characters, not bytes and the delimiters are the same
+ * as for the double-click selection.
+ */
+static int tbox_word_move_utf(void)
+{
+	gp_widget *tbox;
+	int ret = TST_FAILED;
+
+	tbox = gp_widget_tbox_new("žluťoučký kůň", 0, 10, 0, NULL, 0);
+	if (!tbox) {
+		tst_msg("Allocation failure");
+		return TST_FAILED;
+	}
+
+	gp_widget_tbox_cursor_set(tbox, 0, GP_SEEK_END);
+
+	if (word_move(tbox, GP_KEY_LEFT, 0, 10, 14) ||
+	    word_move(tbox, GP_KEY_LEFT, 0, 0, 0) ||
+	    word_move(tbox, GP_KEY_RIGHT, 0, 10, 14))
+		goto exit;
+
+	gp_widget_free(tbox);
+
+	tbox = gp_widget_tbox_new("/usr/local/bin", 0, 10, 0, NULL, GP_WIDGET_TBOX_PATH);
+	if (!tbox) {
+		tst_msg("Allocation failure");
+		return TST_FAILED;
+	}
+
+	gp_widget_tbox_cursor_set(tbox, 0, GP_SEEK_END);
+
+	if (word_move(tbox, GP_KEY_LEFT, 0, 11, 11) ||
+	    word_move(tbox, GP_KEY_LEFT, 0, 5, 5) ||
+	    word_move(tbox, GP_KEY_LEFT, 0, 1, 1) ||
+	    word_move(tbox, GP_KEY_LEFT, 0, 0, 0) ||
+	    word_move(tbox, GP_KEY_RIGHT, 0, 1, 1) ||
+	    word_move(tbox, GP_KEY_RIGHT, 0, 5, 5) ||
+	    word_move(tbox, GP_KEY_RIGHT, 0, 11, 11))
+		goto exit;
+
+	ret = TST_PASSED;
+exit:
+	gp_widget_free(tbox);
+	return ret;
+}
+
+/*
+ * Ctrl+shift+left and ctrl+shift+right extend the selection a word at a time,
+ * the selection end the cursor is not at stays.
+ */
+static int tbox_word_sel(void)
+{
+	gp_widget *tbox;
+	int ret = TST_FAILED;
+
+	tbox = gp_widget_tbox_new("foo bar  baz", 0, 10, 0, NULL, 0);
+	if (!tbox) {
+		tst_msg("Allocation failure");
+		return TST_FAILED;
+	}
+
+	gp_widget_tbox_cursor_set(tbox, 0, GP_SEEK_END);
+
+	if (word_move(tbox, GP_KEY_LEFT, 1, 9, 9) ||
+	    check_selected(tbox, "ctrl+shift+left", 9, 3) ||
+	    word_move(tbox, GP_KEY_LEFT, 1, 4, 4) ||
+	    check_selected(tbox, "ctrl+shift+left", 4, 8) ||
+	    word_move(tbox, GP_KEY_RIGHT, 1, 9, 9) ||
+	    check_selected(tbox, "ctrl+shift+right", 9, 3) ||
+	    word_move(tbox, GP_KEY_RIGHT, 1, 12, 12))
+		goto exit;
+
+	if (gp_widget_tbox_sel(tbox)) {
+		tst_msg("Selection not empty after moving back to its start");
+		goto exit;
+	}
+
+	/* Over the anchor */
+	gp_widget_tbox_cursor_set(tbox, 4, GP_SEEK_SET);
+	if (word_move(tbox, GP_KEY_LEFT, 1, 0, 0) ||
+	    word_move(tbox, GP_KEY_RIGHT, 1, 4, 4))
+		goto exit;
+
+	if (gp_widget_tbox_sel(tbox)) {
+		tst_msg("Selection not empty after moving back to its start");
+		goto exit;
+	}
+
+	if (word_move(tbox, GP_KEY_RIGHT, 1, 9, 9) ||
+	    check_selected(tbox, "ctrl+shift+right", 4, 5))
+		goto exit;
+
+	/* Over the anchor in the middle of a word */
+	gp_widget_tbox_cursor_set(tbox, 5, GP_SEEK_SET);
+	if (word_move(tbox, GP_KEY_LEFT, 1, 4, 4) ||
+	    check_selected(tbox, "ctrl+shift+left", 4, 1) ||
+	    word_move(tbox, GP_KEY_RIGHT, 1, 9, 9) ||
+	    check_selected(tbox, "ctrl+shift+right", 5, 4))
+		goto exit;
+
+	ret = TST_PASSED;
+exit:
+	gp_widget_free(tbox);
+	return ret;
+}
+
+/*
+ * Ctrl+left and ctrl+right stay in the textbox even if there is nowhere to move
+ * the cursor, ctrl+down moves the focus out.
+ */
+static int tbox_word_focus(void)
+{
+	gp_widget *grid, *tbox, *right, *down;
+	int ret = TST_FAILED;
+
+	grid = gp_widget_grid_new(2, 2, 0);
+	tbox = gp_widget_tbox_new("foo", 0, 10, 0, NULL, 0);
+	right = gp_widget_button_new("right", GP_BUTTON_LABEL);
+	down = gp_widget_button_new("down", GP_BUTTON_LABEL);
+	if (!grid || !tbox || !right || !down) {
+		tst_msg("Allocation failure");
+		return TST_FAILED;
+	}
+
+	gp_widget_grid_put(grid, 0, 0, tbox);
+	gp_widget_grid_put(grid, 1, 0, right);
+	gp_widget_grid_put(grid, 0, 1, down);
+
+	gp_widget_ops_render_focus(grid, GP_FOCUS_NEXT);
+	gp_widget_tbox_cursor_set(tbox, 0, GP_SEEK_END);
+
+	state_press(GP_KEY_LEFT_CTRL);
+
+	send_input_key(grid, GP_KEY_RIGHT);
+	if (!tbox->focused || right->focused) {
+		tst_msg("Ctrl+right moved the focus out of the textbox");
+		goto exit;
+	}
+
+	send_input_key(grid, GP_KEY_DOWN);
+	if (tbox->focused || !down->focused) {
+		tst_msg("Ctrl+down did not move the focus");
+		goto exit;
+	}
+
+	ret = TST_PASSED;
+exit:
+	state_release(GP_KEY_LEFT_CTRL);
+	gp_widget_free(grid);
+	return ret;
+}
+
+static int word_del(gp_widget *tbox, int key, const char *exp, size_t cur)
+{
+	const char *op = key == GP_KEY_BACKSPACE ? "ctrl+backspace" : "ctrl+delete";
+
+	state_press(GP_KEY_LEFT_CTRL);
+	send_input_key(tbox, key);
+	state_release(GP_KEY_LEFT_CTRL);
+
+	if (check_text(tbox, exp, op))
+		return TST_FAILED;
+
+	return check_cursor(tbox, op, cur, cur);
+}
+
+/*
+ * Ctrl+backspace deletes to the start of a word, ctrl+delete to the start
+ * of the next one and both delete the selection if there is one.
+ */
+static int tbox_word_del(void)
+{
+	gp_widget *tbox;
+	int ret = TST_FAILED;
+
+	tbox = gp_widget_tbox_new("foo bar  baz", 0, 10, 0, NULL, 0);
+	if (!tbox) {
+		tst_msg("Allocation failure");
+		return TST_FAILED;
+	}
+
+	gp_widget_tbox_cursor_set(tbox, 0, GP_SEEK_END);
+
+	if (word_del(tbox, GP_KEY_BACKSPACE, "foo bar  ", 9) ||
+	    word_del(tbox, GP_KEY_BACKSPACE, "foo ", 4))
+		goto exit;
+
+	gp_widget_tbox_cursor_set(tbox, 0, GP_SEEK_SET);
+
+	if (word_del(tbox, GP_KEY_DELETE, "", 0) ||
+	    word_del(tbox, GP_KEY_DELETE, "", 0) ||
+	    word_del(tbox, GP_KEY_BACKSPACE, "", 0))
+		goto exit;
+
+	gp_widget_tbox_set(tbox, "foo bar baz");
+	gp_widget_tbox_cursor_set(tbox, 0, GP_SEEK_SET);
+
+	if (word_del(tbox, GP_KEY_DELETE, "bar baz", 0))
+		goto exit;
+
+	gp_widget_tbox_set(tbox, "foo bar baz");
+	gp_widget_tbox_sel_set(tbox, 4, GP_SEEK_SET, 2);
+
+	if (word_del(tbox, GP_KEY_BACKSPACE, "foo r baz", 4))
+		goto exit;
+
+	ret = TST_PASSED;
+exit:
+	gp_widget_free(tbox);
+	return ret;
+}
+
+/*
+ * Words are not revealed in a hidden textbox, the whole text is a word and is
+ * not selected.
+ */
+static int tbox_hidden_word(void)
+{
+	gp_widget *tbox;
+	int ret = TST_FAILED;
+
+	tbox = gp_widget_tbox_new("hello world", 0, 10, 0, NULL,
+	                          GP_WIDGET_TBOX_HIDDEN);
+	if (!tbox) {
+		tst_msg("Allocation failure");
+		return TST_FAILED;
+	}
+
+	gp_widget_tbox_cursor_set(tbox, 8, GP_SEEK_SET);
+
+	if (word_move(tbox, GP_KEY_LEFT, 1, 0, 0))
+		goto exit;
+
+	if (gp_widget_tbox_sel(tbox)) {
+		tst_msg("Hidden text was selected with ctrl+shift+left");
+		goto exit;
+	}
+
+	if (word_move(tbox, GP_KEY_RIGHT, 0, 11, 11))
+		goto exit;
+
+	gp_widget_tbox_cursor_set(tbox, 8, GP_SEEK_SET);
+
+	if (word_del(tbox, GP_KEY_BACKSPACE, "rld", 0))
+		goto exit;
+
+	ret = TST_PASSED;
+exit:
+	gp_widget_free(tbox);
+	return ret;
+}
+
 const struct tst_suite tst_suite = {
 	.suite_name = "tbox testsuite",
 	.tests = {
@@ -1967,6 +2378,34 @@ const struct tst_suite tst_suite = {
 
 		{.name = "tbox hidden no sel",
 		 .tst_fn = tbox_hidden_no_sel},
+
+		{.name = "tbox shift space",
+		 .tst_fn = tbox_shift_space,
+		 .flags = TST_CHECK_MALLOC},
+
+		{.name = "tbox word move",
+		 .tst_fn = tbox_word_move,
+		 .flags = TST_CHECK_MALLOC},
+
+		{.name = "tbox word move utf",
+		 .tst_fn = tbox_word_move_utf,
+		 .flags = TST_CHECK_MALLOC},
+
+		{.name = "tbox word sel",
+		 .tst_fn = tbox_word_sel,
+		 .flags = TST_CHECK_MALLOC},
+
+		{.name = "tbox word focus",
+		 .tst_fn = tbox_word_focus,
+		 .flags = TST_CHECK_MALLOC},
+
+		{.name = "tbox word del",
+		 .tst_fn = tbox_word_del,
+		 .flags = TST_CHECK_MALLOC},
+
+		{.name = "tbox hidden word",
+		 .tst_fn = tbox_hidden_word,
+		 .flags = TST_CHECK_MALLOC},
 
 		{.name = "tbox utf del",
 		 .tst_fn = tbox_utf_del},
