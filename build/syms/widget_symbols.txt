@@ -311,6 +311,7 @@ gp_widget_tabs_tab_rem_by_child
 gp_widget_tattr_parse
 gp_widget_tbox_clear
 gp_widget_tbox_clear_on_input
+gp_widget_tbox_completion_set
 gp_widget_tbox_cursor_get
 gp_widget_tbox_cursor_set
 gp_widget_tbox_del

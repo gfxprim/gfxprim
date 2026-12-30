@@ -1720,6 +1720,178 @@ static int tbox_history_json(void)
 	return TST_PASSED;
 }
 
+struct completion_state {
+	int cnt;
+	long dir;
+	/* Text to insert on completion */
+	const char *ins;
+	/* Value returned from the handler */
+	int ret;
+};
+
+static int completion_handler(gp_widget_event *ev)
+{
+	struct completion_state *st = ev->self->priv;
+
+	if (ev->type != GP_WIDGET_EVENT_WIDGET ||
+	    ev->sub_type != GP_WIDGET_TBOX_COMPLETION)
+		return 0;
+
+	st->cnt++;
+	st->dir = ev->val;
+
+	if (st->ins)
+		gp_widget_tbox_append(ev->self, st->ins);
+
+	return st->ret;
+}
+
+/*
+ * Sends tab and checks the result, the alert is checked by the redraw it
+ * requests, that is only valid when the handler does not modify the text.
+ */
+static int check_tab(gp_widget *tbox, struct completion_state *st,
+                     int exp_handled, int exp_cnt, long exp_dir,
+                     int exp_redraw, const char *what)
+{
+	int handled;
+
+	tbox->redraw = 0;
+
+	handled = send_key_handled(tbox, GP_KEY_TAB);
+
+	if (handled != exp_handled) {
+		tst_msg("%s: tab handled=%i expected %i", what, handled, exp_handled);
+		return 1;
+	}
+
+	if (st->cnt != exp_cnt) {
+		tst_msg("%s: completion event sent %i times expected %i", what, st->cnt, exp_cnt);
+		return 1;
+	}
+
+	if (st->dir != exp_dir) {
+		tst_msg("%s: completion dir %li expected %li", what, st->dir, exp_dir);
+		return 1;
+	}
+
+	if (tbox->redraw != exp_redraw) {
+		tst_msg("%s: redraw=%i expected %i", what, tbox->redraw, exp_redraw);
+		return 1;
+	}
+
+	return 0;
+}
+
+/*
+ * Tab sends the completion event only when the completion is enabled, then the
+ * key is always handled and non-zero from the handler shows an alert.
+ */
+static int tbox_completion(void)
+{
+	struct completion_state st = {};
+	gp_widget *tbox;
+	int ret = TST_FAILED;
+
+	tbox = gp_widget_tbox_new("ab", 0, 10, 0, NULL, 0);
+	if (!tbox) {
+		tst_msg("Allocation failure");
+		return TST_FAILED;
+	}
+
+	gp_widget_on_event_set(tbox, completion_handler, &st);
+
+	if (check_tab(tbox, &st, 0, 0, 0, 0, "disabled"))
+		goto exit;
+
+	if (tbox->accepts_tab) {
+		tst_msg("accepts_tab set by default");
+		goto exit;
+	}
+
+	gp_widget_tbox_completion_set(tbox, 1);
+	if (!tbox->accepts_tab) {
+		tst_msg("accepts_tab not set");
+		goto exit;
+	}
+
+	if (check_tab(tbox, &st, 1, 1, 1, 0, "nothing to complete"))
+		goto exit;
+
+	st.ret = 1;
+	if (check_tab(tbox, &st, 1, 2, 1, 1, "no completion"))
+		goto exit;
+
+	if (check_text(tbox, "ab", "no completion"))
+		goto exit;
+
+	st.ret = 0;
+	st.ins = "x";
+	if (check_tab(tbox, &st, 1, 3, 1, 1, "tab"))
+		goto exit;
+
+	state_press(GP_KEY_LEFT_SHIFT);
+	if (check_tab(tbox, &st, 1, 4, -1, 1, "shift+tab")) {
+		state_release(GP_KEY_LEFT_SHIFT);
+		goto exit;
+	}
+	state_release(GP_KEY_LEFT_SHIFT);
+
+	if (check_text(tbox, "abxx", "completion"))
+		goto exit;
+
+	gp_widget_tbox_completion_set(tbox, 0);
+	if (tbox->accepts_tab) {
+		tst_msg("accepts_tab not cleared");
+		goto exit;
+	}
+
+	if (check_tab(tbox, &st, 0, 4, -1, 0, "disabled again"))
+		goto exit;
+
+	ret = TST_PASSED;
+exit:
+	gp_widget_free(tbox);
+	return ret;
+}
+
+static int tbox_completion_json(void)
+{
+	gp_widget *tbox, *tbox_off;
+	int ret = TST_FAILED;
+
+	tbox = gp_widget_from_json_str(
+		"{\"info\": {\"version\": 1, \"license\": \"GPL-2.1-or-later\"},\n"
+		" \"layout\": {\"type\": \"tbox\", \"len\": 10, \"completion\": true}}",
+		NULL, NULL);
+
+	tbox_off = gp_widget_from_json_str(
+		"{\"info\": {\"version\": 1, \"license\": \"GPL-2.1-or-later\"},\n"
+		" \"layout\": {\"type\": \"tbox\", \"len\": 10, \"completion\": false}}",
+		NULL, NULL);
+
+	if (!tbox || !tbox_off) {
+		tst_msg("Failed to load JSON");
+		goto exit;
+	}
+
+	if (!tbox->accepts_tab) {
+		tst_msg("Completion not enabled from JSON");
+		goto exit;
+	}
+
+	if (tbox_off->accepts_tab) {
+		tst_msg("Completion enabled with \"completion\": false");
+		goto exit;
+	}
+
+	ret = TST_PASSED;
+exit:
+	gp_widget_free(tbox);
+	gp_widget_free(tbox_off);
+	return ret;
+}
+
 const struct tst_suite tst_suite = {
 	.suite_name = "tbox testsuite",
 	.tests = {
@@ -1841,6 +2013,14 @@ const struct tst_suite tst_suite = {
 
 		{.name = "tbox history json",
 		 .tst_fn = tbox_history_json,
+		 .flags = TST_CHECK_MALLOC},
+
+		{.name = "tbox completion",
+		 .tst_fn = tbox_completion,
+		 .flags = TST_CHECK_MALLOC},
+
+		{.name = "tbox completion json",
+		 .tst_fn = tbox_completion_json,
 		 .flags = TST_CHECK_MALLOC},
 
 		{.name = NULL},

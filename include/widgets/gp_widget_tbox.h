@@ -18,6 +18,7 @@
  * |   Attribute    |  Type  |   Default   | Description                                                                   |
  * |----------------|--------|-------------|-------------------------------------------------------------------------------|
  * |   **text**     | string |     ""      | Initial textbox text.                                                         |
+ * | **completion** |  bool  |    false    | Enables completion on tab, see gp_widget_tbox_completion_set().               |
  * |   **help**     | string |     ""      | Help text, shown when textbox is empty.                                       |
  * |  **history**   |  uint  |      0      | Number of committed texts kept in history, see gp_widget_tbox_history_set(). |
  * |  **ttype**     | string |   "none"    | One of "none", "hidden", "URL", "path", "filename". See #gp_widget_tbox_type. |
@@ -126,6 +127,24 @@ enum gp_widget_tbox_event_type {
 	 * generated for each character.
 	 */
 	GP_WIDGET_TBOX_PASTE,
+	/**
+	 * @brief Emitted when a completion was requested.
+	 *
+	 * Emitted on tab and shift+tab when the completion was enabled by
+	 * gp_widget_tbox_completion_set(). The gp_widget_event::val is 1 for
+	 * tab and -1 for shift+tab, i.e. the direction to cycle the
+	 * completions in.
+	 *
+	 * The application is expected to modify the text with
+	 * gp_widget_tbox_ins() and gp_widget_tbox_del(), these send the
+	 * GP_WIDGET_TBOX_SET event, while text typed by the user sends
+	 * GP_WIDGET_TBOX_EDIT which can be used to restart the completion.
+	 *
+	 * By returning non-zero from the gp_widget::on_event callback the
+	 * application signals that there is no completion and the tbox shows
+	 * an alert.
+	 */
+	GP_WIDGET_TBOX_COMPLETION,
 };
 
 #define GP_TBOX_FILTER_INT "0123456789"
@@ -208,6 +227,20 @@ void gp_widget_tbox_history_commit(gp_widget *self);
  * @param size The maximal number of texts in the history, 0 to disable it.
  */
 void gp_widget_tbox_history_set(gp_widget *self, size_t size);
+
+/**
+ * @brief Enables or disables the tbox completion.
+ *
+ * When enabled the tab and shift+tab keys do not move the focus out of the
+ * tbox, instead the GP_WIDGET_TBOX_COMPLETION event is sent. The focus can be
+ * still moved with ctrl+tab and ctrl+shift+tab.
+ *
+ * The completion is disabled by default.
+ *
+ * @param self A tbox widget.
+ * @param enable Non-zero to enable the completion, zero to disable it.
+ */
+void gp_widget_tbox_completion_set(gp_widget *self, int enable);
 
 /**
  * @brief Returns a tbox string.

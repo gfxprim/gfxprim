@@ -977,6 +977,13 @@ static int event(gp_widget *self, const gp_widget_render_ctx *ctx, gp_event *ev)
 			if (ev->code != GP_EV_KEY_REPEAT)
 				return mouse_click(self, ctx, shift, ev);
 		break;
+		case GP_KEY_TAB:
+			if (!self->accepts_tab)
+				return 0;
+			if (gp_widget_send_widget_event(self, GP_WIDGET_TBOX_COMPLETION,
+			                                shift ? -1L : 1L))
+				schedule_alert(self);
+			return 1;
 		case GP_KEY_SPACE:
 			if (shift) {
 				sel_substr_cycle(self, tbox->cur_pos, 1);
@@ -1040,6 +1047,7 @@ static enum gp_widget_tbox_type type_by_name(const char *type_name)
 }
 
 enum keys {
+	COMPLETION,
 	HELP,
 	HISTORY,
 	LEN,
@@ -1051,6 +1059,7 @@ enum keys {
 };
 
 static const gp_json_obj_attr attrs[] = {
+	GP_JSON_OBJ_ATTR_IDX(COMPLETION, "completion", GP_JSON_BOOL),
 	GP_JSON_OBJ_ATTR_IDX(HELP, "help", GP_JSON_STR),
 	GP_JSON_OBJ_ATTR_IDX(HISTORY, "history", GP_JSON_INT),
 	GP_JSON_OBJ_ATTR_IDX(LEN, "len", GP_JSON_INT),
@@ -1071,6 +1080,7 @@ static gp_widget *json_to_tbox(gp_json_reader *json, gp_json_val *val, gp_widget
 	char *text = NULL, *sel_delim = NULL, *help = NULL;
 	int len = 0;
 	int history = 0;
+	int completion = 0;
 	int max_len = 0;
 	gp_widget_tattr attr = 0;
 	gp_widget *ret;
@@ -1080,6 +1090,9 @@ static gp_widget *json_to_tbox(gp_json_reader *json, gp_json_val *val, gp_widget
 
 	GP_JSON_OBJ_FOREACH_FILTER(json, val, &obj_filter, gp_widget_json_attrs) {
 		switch (val->idx) {
+		case COMPLETION:
+			completion = val->val_bool;
+		break;
 		case HELP:
 			help = strdup(val->val_str);
 		break;
@@ -1139,6 +1152,7 @@ static gp_widget *json_to_tbox(gp_json_reader *json, gp_json_val *val, gp_widget
 		struct tbox_payload *tbox = GP_WIDGET_PAYLOAD(ret);
 		tbox->help = help;
 		gp_widget_tbox_history_set(ret, history);
+		gp_widget_tbox_completion_set(ret, completion);
 	}
 
 	free(text);
@@ -1405,6 +1419,13 @@ void gp_widget_tbox_history_set(gp_widget *self, size_t size)
 
 	tbox->history = history;
 	gp_cbuffer_init2(&tbox->hist, size, keep);
+}
+
+void gp_widget_tbox_completion_set(gp_widget *self, int enable)
+{
+	GP_WIDGET_TYPE_ASSERT(self, GP_WIDGET_TBOX, );
+
+	self->accepts_tab = !!enable;
 }
 
 const char *gp_widget_tbox_text(gp_widget *self)
