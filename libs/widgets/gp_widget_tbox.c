@@ -1436,6 +1436,8 @@ void gp_widget_tbox_set(gp_widget *self, const char *str)
 
 	size_t len = strlen(str);
 
+	sel_clr(self);
+
 	if (resize_buffer(self, len))
 		return;
 

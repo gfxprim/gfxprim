@@ -1646,6 +1646,43 @@ static int tbox_view_delete(void)
 }
 
 /*
+ * A selection must not survive a change of the text, it could end up after the
+ * end of a shorter one.
+ */
+static int tbox_set_clears_sel(void)
+{
+	gp_widget *tbox;
+	int ret = TST_FAILED;
+
+	tbox = gp_widget_tbox_new("abcdef", 0, 10, 0, NULL, 0);
+	if (!tbox) {
+		tst_msg("Allocation failure");
+		return TST_FAILED;
+	}
+
+	gp_widget_tbox_sel_set(tbox, 3, GP_SEEK_SET, 3);
+	gp_widget_tbox_set(tbox, "xy");
+
+	if (gp_widget_tbox_sel(tbox)) {
+		tst_msg("Selection not cleared by gp_widget_tbox_set()");
+		goto exit;
+	}
+
+	gp_widget_tbox_sel_set(tbox, 0, GP_SEEK_SET, 2);
+	gp_widget_tbox_printf(tbox, "%s", "z");
+
+	if (gp_widget_tbox_sel(tbox)) {
+		tst_msg("Selection not cleared by gp_widget_tbox_printf()");
+		goto exit;
+	}
+
+	ret = TST_PASSED;
+exit:
+	gp_widget_free(tbox);
+	return ret;
+}
+
+/*
  * Resizing the history keeps the newest texts, size 0 disables it.
  */
 static int tbox_history_resize(void)
@@ -2445,6 +2482,10 @@ const struct tst_suite tst_suite = {
 
 		{.name = "tbox view delete",
 		 .tst_fn = tbox_view_delete},
+
+		{.name = "tbox set clears selection",
+		 .tst_fn = tbox_set_clears_sel,
+		 .flags = TST_CHECK_MALLOC},
 
 		{.name = "tbox history resize",
 		 .tst_fn = tbox_history_resize,
