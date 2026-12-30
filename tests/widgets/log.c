@@ -515,21 +515,11 @@ static int log_scroll(void)
 static int log_clear(void)
 {
 	gp_widget *log;
-	gp_pixmap *pixmap;
 	int ret = TST_FAILED;
-
-	pixmap = gp_pixmap_alloc(1000, 1000, GP_PIXEL_RGB888);
-	if (!pixmap) {
-		tst_msg("Pixmap allocation failure");
-		return TST_UNTESTED;
-	}
-
-	scroll_ctx.buf = pixmap;
 
 	log = gp_widget_log_new(0, 80, 5, 4);
 	if (!log) {
 		tst_msg("Allocation failure");
-		gp_pixmap_free(pixmap);
 		return TST_FAILED;
 	}
 
@@ -572,8 +562,149 @@ static int log_clear(void)
 	ret = TST_PASSED;
 exit:
 	gp_widget_free(log);
-	gp_pixmap_free(pixmap);
 	return ret;
+}
+
+/*
+ * A line of entries padded with multibyte no-break spaces in a widget that
+ * fits exactly five of them has to wrap into two rows. The fitting used to
+ * mix characters and bytes and broke the line too early.
+ */
+static int log_wrap_multibyte(void)
+{
+	const char *entry = "[a\xc2\xa0\xc2\xa0\xc2\xa0\xc2\xa0]";
+	char line[256] = "", five[256] = "";
+	gp_widget *log;
+	int i, ret = TST_PASSED;
+	size_t rows;
+
+	for (i = 0; i < 10; i++) {
+		if (i)
+			strcat(line, " ");
+		strcat(line, entry);
+
+		if (i == 4)
+			strcpy(five, line);
+	}
+
+	log = gp_widget_log_new(0, 80, 1, 10);
+	if (!log) {
+		tst_msg("Allocation failure");
+		return TST_FAILED;
+	}
+
+	/* One row high, so home scrolls by the number of rows minus one */
+	log->w = gp_text_wbbox(&scroll_font, five);
+	log->h = gp_text_ascent(&scroll_font);
+
+	gp_widget_log_line_append(log, &(gp_widget_log_line){
+		.text = line,
+		.wrap = GP_TEXT_WRAP_SPACES,
+	});
+
+	send_scroll_key(log, GP_KEY_HOME);
+	rows = gp_widget_log_scroll_rows(log) + 1;
+
+	if (rows != 2) {
+		tst_msg("Line wrapped into %zu rows expected 2", rows);
+		ret = TST_FAILED;
+	}
+
+	gp_widget_free(log);
+
+	return ret;
+}
+
+/*
+ * Lines are always broken after a newline, even when the text fits into the
+ * widget. The newline itself is not drawn and does not take any space.
+ */
+static int log_wrap_newline(void)
+{
+	static const struct {
+		const char *text;
+		/* The widget is as wide as this text */
+		const char *width;
+		size_t rows;
+	} tests[] = {
+		{"aa bb", "aa bb cc", 1},
+		{"aa\nbb", "aa bb cc", 2},
+		{"aa\n\nbb", "aa bb cc", 3},
+		{"aa\n", "aa bb cc", 1},
+		{"aa\r\nbb", "aa bb cc", 2},
+		{"aaaa\nbb", "aaaa", 2},
+		{"aaaa\n", "aaaa", 1},
+		{"aaaa\r\nbb", "aaaa", 2},
+	};
+	gp_widget *log, *plain;
+	gp_pixmap *pixmap, *exp;
+	gp_offset offset = {};
+	unsigned int i;
+	size_t rows;
+	int fail = 0;
+
+	pixmap = gp_pixmap_alloc(200, 50, GP_PIXEL_RGB888);
+	exp = gp_pixmap_alloc(200, 50, GP_PIXEL_RGB888);
+	if (!pixmap || !exp) {
+		tst_msg("Pixmap allocation failure");
+		gp_pixmap_free(pixmap);
+		gp_pixmap_free(exp);
+		return TST_UNTESTED;
+	}
+
+	scroll_ctx.buf = pixmap;
+
+	for (i = 0; i < GP_ARRAY_SIZE(tests); i++) {
+		log = gp_widget_log_new(0, 80, 1, 10);
+
+		/* One row high, so home scrolls by the number of rows minus one */
+		log->w = gp_text_wbbox(&scroll_font, tests[i].width);
+		log->h = gp_text_ascent(&scroll_font);
+
+		gp_widget_log_append(log, tests[i].text);
+		send_scroll_key(log, GP_KEY_HOME);
+		rows = gp_widget_log_scroll_rows(log) + 1;
+
+		if (rows != tests[i].rows) {
+			tst_msg("Test %u: got %zu rows expected %zu",
+			        i, rows, tests[i].rows);
+			fail++;
+		}
+
+		gp_widget_free(log);
+	}
+
+	/* A line with a newline at the end has to look the same as without it */
+	log = gp_widget_log_new(0, 80, 2, 10);
+	plain = gp_widget_log_new(0, 80, 2, 10);
+
+	log->w = plain->w = 200;
+	log->h = plain->h = 50;
+
+	gp_widget_log_append(log, "aa\n");
+	gp_widget_log_append(plain, "aa");
+
+	scroll_ctx.text_color = 0xffffff;
+
+	gp_fill(pixmap, 0);
+	gp_widget_ops_render(log, &offset, &scroll_ctx, 0);
+	scroll_ctx.buf = exp;
+	gp_fill(exp, 0);
+	gp_widget_ops_render(plain, &offset, &scroll_ctx, 0);
+
+	scroll_ctx.text_color = 0;
+
+	if (memcmp(pixmap->pixels, exp->pixels, exp->bytes_per_row * exp->h)) {
+		tst_msg("The newline was drawn");
+		fail++;
+	}
+
+	gp_widget_free(log);
+	gp_widget_free(plain);
+	gp_pixmap_free(pixmap);
+	gp_pixmap_free(exp);
+
+	return fail ? TST_FAILED : TST_PASSED;
 }
 
 const struct tst_suite tst_suite = {
@@ -610,6 +741,12 @@ const struct tst_suite tst_suite = {
 		 .tst_fn = log_clear,
 		 .flags = TST_CHECK_MALLOC},
 
-		{.name = NULL},
+		{.name = "log wrap multibyte",
+		 .tst_fn = log_wrap_multibyte},
+
+		{.name = "log wrap newline",
+		 .tst_fn = log_wrap_newline},
+
+		{},
 	}
 };
