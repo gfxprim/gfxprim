@@ -32,7 +32,7 @@ int slider_event(gp_widget_event *ev)
 	printf("Slider value=%"PRIi64"\n", gp_widget_int_val_get(ev->self));
 
 	if (pbar)
-		gp_widget_pbar_val_set(pbar, gp_widget_pbar_val_get(ev->self));
+		gp_widget_pbar_val_set(pbar, 100 * gp_widget_int_val_get(ev->self));
 
 	return 0;
 }
