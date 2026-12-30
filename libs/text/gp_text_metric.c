@@ -18,6 +18,16 @@ static unsigned int multiply_width(const gp_text_style *style, unsigned int w)
 	return w * style->pixel_xmul + (w - 1) * style->pixel_xspace;
 }
 
+/*
+ * A position w font pixels from the pen: each font pixel starts
+ * pixel_xmul + pixel_xspace after the previous one, which is how the
+ * renderer places a glyph bitmap at its bearing_x.
+ */
+static gp_coord multiply_pos(const gp_text_style *style, int w)
+{
+	return w * (style->pixel_xmul + style->pixel_xspace);
+}
+
 static gp_size glyph_advance_x(const gp_text_style *style, uint32_t ch)
 {
 	const gp_glyph *glyph = gp_glyph_get(style->font, ch);
@@ -329,6 +339,88 @@ gp_utf8_pos gp_text_fit_width(const gp_text_style *style, const char *str,
 	gp_utf8_pos_move(str, &ret, fit_chars(style, str, width));
 
 	return ret;
+}
+
+gp_utf8_pos gp_text_wrap(const gp_text_style *style, const char **str,
+                         gp_size width, enum gp_text_wrap_type type)
+{
+	const char *start = *str, *next = *str;
+	/* The last line break opportunity, start of the next row and row length */
+	const char *brk = NULL;
+	gp_utf8_pos brk_len = gp_utf8_pos_first();
+	/* End of the row without the trailing spaces and newlines */
+	gp_utf8_pos len = gp_utf8_pos_first();
+	/* Start of the last character including its combining marks */
+	gp_utf8_pos cut = gp_utf8_pos_first();
+	gp_utf8_pos pos = gp_utf8_pos_first();
+	gp_coord pen = 0, first_bearing = 0;
+	uint32_t ch, prev = 0;
+
+	style = assert_style(style);
+
+	for (;;) {
+		const gp_glyph *glyph;
+		enum gp_utf_brk brk_type = GP_UTF_BRK_NONE;
+
+		*str = next;
+		ch = gp_utf8_next(&next);
+
+		if (!ch) {
+			/* Skip a byte of an invalid UTF-8 */
+			if (*str == start && **str)
+				(*str)++;
+
+			return len;
+		}
+
+		if (prev)
+			brk_type = gp_utf_break(prev, ch);
+
+		if (brk_type == GP_UTF_BRK_MANDATORY)
+			return len;
+
+		/* Spaces at the start of the text are not a row on their own */
+		if (brk_type == GP_UTF_BRK_ALLOWED && len.chars &&
+		    (prev == ' ' || type == GP_TEXT_WRAP_UNICODE)) {
+			brk = *str;
+			brk_len = len;
+		}
+
+		/* The base character decides breaks for the combining marks */
+		if (brk_type != GP_UTF_BRK_NONE || !gp_utf_brk_combining(ch)) {
+			cut = pos;
+			prev = ch;
+		}
+
+		glyph = gp_glyph_get(style->font, ch);
+
+		if (!pos.chars)
+			first_bearing = multiply_pos(style, glyph->bearing_x);
+
+		pos.bytes = next - start;
+		pos.chars++;
+
+		if (ch != ' ' && !gp_utf_break_mandatory(ch)) {
+			gp_coord right = pen + multiply_pos(style, glyph->bearing_x) +
+			                 multiply_width(style, glyph->width);
+
+			if (right - first_bearing > (gp_coord)width) {
+				if (brk) {
+					*str = brk;
+					return brk_len;
+				}
+
+				if (cut.chars) {
+					*str = start + cut.bytes;
+					return cut;
+				}
+			}
+
+			len = pos;
+		}
+
+		pen += multiply_width(style, glyph->advance_x) + style->char_xspace;
+	}
 }
 
 gp_size gp_text_cur_pos(const gp_text_style *style, const char *str, gp_coord x_off)

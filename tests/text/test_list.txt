@@ -2,3 +2,4 @@
 text_benchmark
 text_halo
 text_fit
+text_wrap

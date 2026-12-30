@@ -393,6 +393,7 @@ gp_text_max_width_chars
 gp_text_raw
 gp_text_width
 gp_text_width_len
+gp_text_wrap
 gp_time_stamp
 gp_timer_alloc
 gp_timer_free

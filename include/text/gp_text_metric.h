@@ -235,6 +235,66 @@ gp_utf8_pos gp_text_fit_width(const gp_text_style *style, const char *str,
                               gp_size width);
 
 /**
+ * @brief Where a text can be wrapped, see gp_text_wrap().
+ */
+enum gp_text_wrap_type {
+	/**
+	 * @brief Wrap at the Unicode line break opportunities.
+	 *
+	 * Lines are wrapped after spaces and hyphens, between CJK ideographs,
+	 * but not before closing punctuation or around no-break spaces.
+	 */
+	GP_TEXT_WRAP_UNICODE = 0,
+	/**
+	 * @brief Wrap only at spaces.
+	 *
+	 * Lines are wrapped only after the spaces where the Unicode line
+	 * breaking allows it, words with hyphens or CJK text are kept together.
+	 */
+	GP_TEXT_WRAP_SPACES,
+};
+
+/**
+ * @brief Finds the first row of a text wrapped to a width.
+ *
+ * The row ends at the last line break opportunity that fits into the width,
+ * or after a newline, whichever comes first. If there is no line break
+ * opportunity the word is cut, combining marks are kept with their base
+ * character.
+ *
+ * Spaces and newlines at the end of the row do not have to fit and are not
+ * part of the returned length. Spaces that follow a newline are kept at the
+ * start of the next row.
+ *
+ * The rows fit the width with any horizontal alignment. Spaces at the start
+ * of a row are counted into the width.
+ *
+ * The string pointer is moved to the start of the next row. It always moves
+ * unless the string is empty, a character that does not fit is a row on its
+ * own, so that all rows of a text can be drawn with:
+ *
+ * @code
+ * while (*str) {
+ *	const char *row = str;
+ *	gp_utf8_pos len = gp_text_wrap(style, &str, width, GP_TEXT_WRAP_UNICODE);
+ *
+ *	gp_text_ext(pixmap, style, x, y, flags, fg, bg, row, len.chars);
+ *
+ *	y += row_h;
+ * }
+ * @endcode
+ *
+ * @param style A text style.
+ * @param str A pointer to an UTF-8 string, moved to the start of the next row.
+ * @param width Width in pixels.
+ * @param type Where the text can be wrapped.
+ *
+ * @return The length of the row to draw, zero for an empty row.
+ */
+gp_utf8_pos gp_text_wrap(const gp_text_style *style, const char **str,
+                         gp_size width, enum gp_text_wrap_type type);
+
+/**
  * @brief Returns position between string characters given an x pixel coordinate
  *        from the start of the rendered string. The return value is between
  *        [0, strlen(str)], where 0 means cursor before string and strlen(str)
