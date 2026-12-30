@@ -11,6 +11,9 @@
 
 #include <string.h>
 #include <core/gp_common.h>
+#include <core/gp_fill.h>
+#include <core/gp_get_put_pixel.h>
+#include <core/gp_pixmap.h>
 #include <text/gp_text.h>
 
 #include "tst_test.h"
@@ -119,11 +122,110 @@ static int text_wrap(void)
 	return fail ? TST_FAILED : TST_PASSED;
 }
 
+/*
+ * Draws a row aligned in a column and checks that nothing is drawn outside.
+ */
+static int row_fits(gp_pixmap *pixmap, const gp_text_style *style,
+                    const char *row, size_t chars, gp_size width, int align)
+{
+	gp_coord col = 50, x = col, y;
+
+	if (align == GP_ALIGN_CENTER)
+		x = col + width/2;
+
+	if (align == GP_ALIGN_LEFT)
+		x = col + width - 1;
+
+	gp_fill(pixmap, 0);
+	gp_text_ext(pixmap, style, x, 0, align | GP_VALIGN_BELOW | GP_TEXT_NOBG,
+	            0xff, 0, row, chars);
+
+	for (y = 0; y < (gp_coord)pixmap->h; y++) {
+		for (x = 0; x < (gp_coord)pixmap->w; x++) {
+			if (x >= col && x < col + (gp_coord)width)
+				continue;
+
+			if (gp_getpixel(pixmap, x, y))
+				return 0;
+		}
+	}
+
+	return 1;
+}
+
+/*
+ * No matter the width, style and alignment a row has to fit, unless it is a
+ * single character, and all but the spaces and newlines have to be drawn.
+ */
+static int text_wrap_fits(void)
+{
+	const char *str = "  The quick (brown) fox-jumps\n   over the "
+	                  "lazyyyyyyyyyyyyyyyyyyyy dog,  then sleeps. ";
+	gp_text_style styles[] = {
+		GP_DEFAULT_TEXT_STYLE,
+		GP_DEFAULT_TEXT_STYLE,
+	};
+	static const int aligns[] = {
+		GP_ALIGN_LEFT, GP_ALIGN_CENTER, GP_ALIGN_RIGHT
+	};
+	unsigned int s, a, fail = 0;
+	gp_pixmap *pixmap;
+	gp_size width;
+
+	styles[1].pixel_xmul = 2;
+	styles[1].pixel_xspace = 1;
+	styles[1].char_xspace = 3;
+
+	pixmap = gp_pixmap_alloc(500, gp_text_height(&styles[1]), GP_PIXEL_G8);
+	if (!pixmap)
+		return TST_UNTESTED;
+
+	for (s = 0; s < GP_ARRAY_SIZE(styles); s++) {
+		for (width = 0; width < 400; width++) {
+			const char *pos = str;
+
+			while (*pos) {
+				const char *row = pos;
+				gp_utf8_pos len = gp_text_wrap(&styles[s], &pos, width, 0);
+
+				for (a = 0; a < GP_ARRAY_SIZE(aligns) && len.chars > 1; a++) {
+					if (row_fits(pixmap, &styles[s], row, len.chars,
+					             width, aligns[a]))
+						continue;
+
+					tst_msg("Style %u width %u align %i: row '%.*s' does not fit",
+					        s, width, aligns[a], (int)len.bytes, row);
+					fail++;
+				}
+
+				if (pos == row) {
+					gp_pixmap_free(pixmap);
+					return TST_FAILED;
+				}
+
+				for (row += len.bytes; row < pos; row++) {
+					if (*row != ' ' && *row != '\n') {
+						tst_msg("Style %u width %u: lost '%c'",
+						        s, width, *row);
+						fail++;
+					}
+				}
+			}
+		}
+	}
+
+	gp_pixmap_free(pixmap);
+
+	return fail ? TST_FAILED : TST_PASSED;
+}
+
 const struct tst_suite tst_suite = {
 	.suite_name = "Text wrap testsuite",
 	.tests = {
 		{.name = "Text wrap",
 		 .tst_fn = text_wrap},
+		{.name = "Text wrap rows fit",
+		 .tst_fn = text_wrap_fits},
 		{}
 	}
 };

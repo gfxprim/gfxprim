@@ -80,8 +80,7 @@ gp_size gp_text_ext(gp_pixmap *pixmap, const gp_text_style *style,
 		style = &gp_default_style;
 
 	gp_coord topleft_x, topleft_y;
-
-	gp_size w = gp_text_width_len(style, GP_TEXT_LEN_BBOX, str, max_chars);
+	gp_size w = gp_text_width_len(style, GP_TEXT_BOX, str, max_chars);
 
 	GP_ASSERT(do_align(&topleft_x, &topleft_y, flags, x, y, style, w) == 0,
 	         "Invalid aligment flags");
@@ -140,5 +139,5 @@ void gp_text_clear_str(gp_pixmap *pixmap, const gp_text_style *style,
 		       gp_pixel bg_color, const char *str)
 {
 	gp_text_clear(pixmap, style, x, y, flags,
-	              bg_color, gp_text_width(style, GP_TEXT_LEN_BBOX, str));
+	              bg_color, gp_text_width(style, GP_TEXT_BOX, str));
 }

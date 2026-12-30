@@ -128,6 +128,22 @@ static const char *tbox_visible_str(struct tbox_payload *tbox)
 	return tbox->buf;
 }
 
+/*
+ * The text is drawn from the pen so that the cursor, the selection and the
+ * mouse clicks match the characters. If the first visible character has a
+ * negative bearing, e.g. 'j', the pen starts further right so that it's not
+ * drawn over the padding.
+ */
+static gp_coord pen_off(const gp_text_style *font, const char *str)
+{
+	uint32_t ch = gp_utf8_next(&str);
+
+	if (!ch)
+		return 0;
+
+	return GP_MAX(0, -gp_glyph_bearing_x(font, ch));
+}
+
 static void render(gp_widget *self, const gp_offset *offset,
                    const gp_widget_render_ctx *ctx, int flags)
 {
@@ -167,9 +183,13 @@ static void render(gp_widget *self, const gp_offset *offset,
 	gp_utf8_pos right = gp_utf8_pos_last(tbox->buf);
 
 	gp_size tbox_width = self->w - 2 * ctx->padd;
+	gp_coord text_off;
 
 	for (;;) {
-		if (gp_text_wbbox_len(font, str + left.bytes, right.chars-left.chars) <= tbox_width)
+		text_off = pen_off(font, str + left.bytes);
+
+		if (text_off + gp_text_width_len(font, GP_TEXT_ADVANCE, str + left.bytes,
+		                                 right.chars-left.chars) <= tbox_width)
 			break;
 
 		if (gp_utf8_pos_gt(right, tbox->cur_pos)) {
@@ -201,8 +221,8 @@ static void render(gp_widget *self, const gp_offset *offset,
 	}
 
 	if (self->focused && !is_sel(tbox)) {
-		unsigned int cursor_x = x + ctx->padd;
-		cursor_x += gp_text_wbbox_len(font, str + left.bytes,
+		unsigned int cursor_x = x + ctx->padd + text_off;
+		cursor_x += gp_text_width_len(font, GP_TEXT_ADVANCE, str + left.bytes,
 		                              tbox->cur_pos.chars - left.chars);
 
 		gp_fill_rect_xywh(ctx->buf, cursor_x - (ctx->cur_thick+1)/2, y + ctx->padd,
@@ -211,8 +231,8 @@ static void render(gp_widget *self, const gp_offset *offset,
 
 	str += left.bytes;
 	gp_text_ext(ctx->buf, font,
-		    x + ctx->padd, y + ctx->padd,
-		    GP_ALIGN_RIGHT|GP_VALIGN_BELOW,
+		    x + ctx->padd + text_off, y + ctx->padd,
+		    GP_ALIGN_RIGHT|GP_VALIGN_BELOW|GP_TEXT_BEARING,
 		    text_color, ctx->bg_color, str, right.chars - left.chars);
 
 	if (!is_sel(tbox))
@@ -224,21 +244,22 @@ static void render(gp_widget *self, const gp_offset *offset,
 	if (gp_utf8_pos_ge(sel_left, sel_right))
 		return;
 
-	gp_coord sel_x_off = x + ctx->padd + gp_text_width_len(font, GP_TEXT_LEN_ADVANCE, str, sel_left.chars - left.chars);
+	gp_coord sel_x_off = x + ctx->padd + text_off;
+	sel_x_off += gp_text_width_len(font, GP_TEXT_ADVANCE, str, sel_left.chars - left.chars);
 
 	str += sel_left.bytes - left.bytes;
 
 	size_t sel_len = sel_right.chars - sel_left.chars;
 
 	gp_fill_rect_xywh(ctx->buf, sel_x_off, y + ctx->padd,
-	                  gp_text_wbbox_len(font, str, sel_len),
+	                  gp_text_width_len(font, GP_TEXT_ADVANCE, str, sel_len),
 	                  gp_text_height(font), ctx->sel_color);
 
 
 	gp_pixel rev_text_col = gp_pixel_size(ctx->pixel_type) == 1 ? ctx->fg_color : ctx->text_color;
 
 	gp_text_ext(ctx->buf, font, sel_x_off, y + ctx->padd,
-	            GP_ALIGN_RIGHT | GP_VALIGN_BELOW,
+	            GP_ALIGN_RIGHT | GP_VALIGN_BELOW | GP_TEXT_BEARING,
 	            rev_text_col, ctx->sel_color, str,
 		    sel_len);
 }
@@ -925,15 +946,23 @@ ret:
 	gp_widget_redraw(self);
 }
 
-static int mouse_click(gp_widget *self, const gp_widget_render_ctx *ctx, int shift, gp_event *ev)
+/* Returns the character boundary under the pointer counted from off_left */
+static size_t text_cur_pos(gp_widget *self, const gp_widget_render_ctx *ctx, gp_event *ev)
 {
 	struct tbox_payload *tbox = GP_WIDGET_PAYLOAD(self);
 	const gp_text_style *font = gp_widget_tattr_font(tbox->tattr, ctx);
-	const char *str = tbox_visible_str(tbox);
+	const char *str = tbox_visible_str(tbox) + tbox->off_left.bytes;
+
+	return gp_text_cur_pos(font, str, ev->st->cursor_x - ctx->padd - pen_off(font, str));
+}
+
+static int mouse_click(gp_widget *self, const gp_widget_render_ctx *ctx, int shift, gp_event *ev)
+{
+	struct tbox_payload *tbox = GP_WIDGET_PAYLOAD(self);
 	size_t cur_pos_chars;
 	gp_utf8_pos cur_pos = tbox->off_left;
 
-	cur_pos_chars = gp_text_cur_pos(font, str + tbox->off_left.bytes, ev->st->cursor_x - ctx->padd);
+	cur_pos_chars = text_cur_pos(self, ctx, ev);
 
 	gp_utf8_pos_move(tbox->buf, &cur_pos, cur_pos_chars);
 
@@ -972,15 +1001,14 @@ static int mouse_drag(gp_widget *self, const gp_widget_render_ctx *ctx, gp_event
 {
 	struct tbox_payload *tbox = GP_WIDGET_PAYLOAD(self);
 	const gp_text_style *font = gp_widget_tattr_font(tbox->tattr, ctx);
-	const char *str = tbox_visible_str(tbox);
 	size_t cur_pos_chars;
 	gp_utf8_pos cur_pos = tbox->off_left;
 
 	//TODO: Get font minimal character size
-	if (GP_ABS_DIFF(ev->st->cursor_x, tbox->click_cursor_x) <= gp_text_wbbox(font, " ")/2)
+	if (GP_ABS_DIFF(ev->st->cursor_x, tbox->click_cursor_x) <= gp_text_width(font, GP_TEXT_ADVANCE, " ")/2)
 		return 1;
 
-	cur_pos_chars = gp_text_cur_pos(font, str + cur_pos.bytes, ev->st->cursor_x - ctx->padd);
+	cur_pos_chars = text_cur_pos(self, ctx, ev);
 	if (cur_pos_chars == tbox->sel_right.chars)
 		return 1;
 

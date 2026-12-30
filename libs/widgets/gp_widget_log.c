@@ -156,7 +156,7 @@ static void layout_init(struct layout *layout, gp_widget *self,
 	layout->ctx = ctx;
 	layout->self = self;
 	layout->line_w = line_w;
-	layout->space_w = gp_text_wbbox(font, " ");
+	layout->space_w = gp_text_width(font, GP_TEXT_ADVANCE, " ");
 	layout->stamp_w = 0;
 	layout->prefix_w = 0;
 
@@ -167,7 +167,7 @@ static void layout_init(struct layout *layout, gp_widget *self,
 
 			if (buf[0]) {
 				layout->stamp_w = GP_MAX(layout->stamp_w,
-				                         gp_text_wbbox(stamp_font, buf) + layout->space_w);
+				                         gp_text_width(stamp_font, GP_TEXT_BOX_ADVANCE, buf) + layout->space_w);
 			}
 		}
 	}
@@ -190,7 +190,7 @@ static gp_size text_x(struct layout *layout, const gp_widget_log_line *line)
 	if (line->prefix) {
 		const gp_text_style *font = style_font(log, layout->ctx, line->prefix_style);
 
-		prefix_w = gp_text_wbbox(font, line->prefix) + layout->space_w;
+		prefix_w = gp_text_width(font, GP_TEXT_BOX_ADVANCE, line->prefix) + layout->space_w;
 	}
 
 	return layout->stamp_w + GP_MAX(prefix_w, layout->prefix_w);
@@ -277,7 +277,7 @@ static gp_coord render_line(struct layout *layout, const gp_widget_log_line *lin
 			gp_coord px = x + layout->stamp_w;
 
 			if (log->prefix_align != GP_TATTR_LEFT) {
-				gp_size w = gp_text_wbbox(prefix_font, line->prefix) + layout->space_w;
+				gp_size w = gp_text_width(prefix_font, GP_TEXT_BOX_ADVANCE, line->prefix) + layout->space_w;
 
 				if (w < layout->prefix_w) {
 					gp_size off = layout->prefix_w - w;

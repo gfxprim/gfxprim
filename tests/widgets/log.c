@@ -9,6 +9,7 @@
 #include <widgets/gp_widgets.h>
 #include "tst_test.h"
 #include "common.h"
+#include "bearing_font.h"
 
 static int check_lines(gp_widget *log, size_t first, size_t cnt)
 {
@@ -707,6 +708,114 @@ static int log_wrap_newline(void)
 	return fail ? TST_FAILED : TST_PASSED;
 }
 
+static void bearing_stamp(gp_widget *self, uint64_t stamp, char *buf, size_t buf_size)
+{
+	(void) self;
+
+	snprintf(buf, buf_size, "%ca", (char)stamp);
+}
+
+/*
+ * Returns the number of empty columns before the last letter in a log.
+ */
+static int last_gap(gp_widget *log, gp_pixmap *pixmap)
+{
+	gp_widget_render_ctx ctx = {
+		.buf = pixmap,
+		.font = &bearing_font,
+		.font_bold = &bearing_font,
+		.font_mono = &bearing_font,
+		.font_mono_bold = &bearing_font,
+		.pixel_type = GP_PIXEL_RGB888,
+		.padd = 4,
+		.text_color = 0xffffff,
+	};
+	gp_offset offset = {};
+	/* The middle of the first row */
+	gp_coord x = pixmap->w - 2, y = ctx.padd + 2;
+	int gap = 0;
+
+	log->w = pixmap->w;
+	log->h = pixmap->h;
+
+	gp_fill(pixmap, 0);
+	gp_widget_ops_render(log, &offset, &ctx, 0);
+
+	while (x > 0 && !gp_getpixel(pixmap, x, y))
+		x--;
+
+	while (x > 0 && gp_getpixel(pixmap, x, y))
+		x--;
+
+	while (x > 0 && !gp_getpixel(pixmap, x, y)) {
+		x--;
+		gap++;
+	}
+
+	return gap;
+}
+
+/*
+ * The space after a stamp and a prefix must not depend on the bearing of their
+ * first letter.
+ */
+static int log_column_gap(void)
+{
+	static const gp_widget_tattr aligns[] = {0, GP_TATTR_LEFT, GP_TATTR_RIGHT};
+	static const char *const prefixes[] = {"aa", "ba", "ja"};
+	/* Space after the letter and the width of a space */
+	const int exp = 2 + 6;
+	gp_pixmap *pixmap = gp_pixmap_alloc(200, 40, GP_PIXEL_RGB888);
+	unsigned int i, j;
+	int gap, fail = 0;
+
+	if (!pixmap) {
+		tst_msg("Allocation failure");
+		return TST_FAILED;
+	}
+
+	for (i = 0; i < GP_ARRAY_SIZE(prefixes); i++) {
+		gp_widget_log_line line = {.stamp = prefixes[i][0], .text = "a"};
+		gp_widget *log = gp_widget_log_new(0, 10, 2, 4);
+
+		gp_widget_log_stamp_fmt_set(log, bearing_stamp);
+		gp_widget_log_line_append(log, &line);
+
+		gap = last_gap(log, pixmap);
+		if (gap != exp) {
+			tst_msg("Stamp '%s' gap %i expected %i", prefixes[i], gap, exp);
+			fail++;
+		}
+
+		gp_widget_free(log);
+
+		for (j = 0; j < GP_ARRAY_SIZE(aligns); j++) {
+			/* Longer than the column if it's aligned to the left */
+			unsigned int width = aligns[j] == GP_TATTR_LEFT ? 1 : 8;
+
+			line.stamp = 0;
+			line.prefix = prefixes[i];
+
+			log = gp_widget_log_new(0, 10, 2, 4);
+			gp_widget_log_prefix_set(log, aligns[j], width);
+			gp_widget_log_line_append(log, &line);
+
+			gap = last_gap(log, pixmap);
+			if (gap != exp) {
+				tst_msg("Prefix '%s' align %u gap %i expected %i",
+				        prefixes[i], j, gap, exp);
+				fail++;
+			}
+
+			gp_widget_free(log);
+		}
+	}
+
+	gp_pixmap_free(pixmap);
+
+	return fail ? TST_FAILED : TST_PASSED;
+}
+
 const struct tst_suite tst_suite = {
 	.suite_name = "log testsuite",
 	.tests = {
@@ -746,6 +855,10 @@ const struct tst_suite tst_suite = {
 
 		{.name = "log wrap newline",
 		 .tst_fn = log_wrap_newline},
+
+		{.name = "log column gap",
+		 .tst_fn = log_column_gap,
+		 .flags = TST_CHECK_MALLOC},
 
 		{},
 	}

@@ -33,7 +33,7 @@ static unsigned int min_w(gp_widget *self, const gp_widget_render_ctx *ctx)
 		ret += GP_ODD_UP(gp_text_ascent(font));
 
 	if (b->label && b->type & GP_BUTTON_TYPE_MASK)
-		ret += gp_text_wbbox(font, " ");
+		ret += gp_text_width(font, GP_TEXT_ADVANCE, " ");
 
 	return ret;
 }
@@ -104,7 +104,7 @@ static void render(gp_widget *self, const gp_offset *offset,
 
 	if (b->label) {
 		unsigned int tcx = cx, len;
-		unsigned int spc = gp_text_wbbox(ctx->font, " ");
+		unsigned int spc = gp_text_width(ctx->font, GP_TEXT_ADVANCE, " ");
 
 		if (b->type & GP_BUTTON_TYPE_MASK) {
 			if (b->type & GP_BUTTON_TEXT_LEFT)

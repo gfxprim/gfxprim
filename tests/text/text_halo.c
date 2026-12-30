@@ -57,7 +57,7 @@ static int check(const gp_text_style *style, int r)
 {
 	int aa = style->font->glyph_bitmap_format == GP_FONT_BITMAP_8BPP;
 	int flags = GP_ALIGN_RIGHT | GP_VALIGN_BELOW;
-	gp_size w = gp_text_width(style, GP_TEXT_LEN_BBOX, str) + 2 * r + 20;
+	gp_size w = gp_text_width(style, GP_TEXT_BOX, str) + 2 * r + 20;
 	gp_size h = gp_text_height(style) + 2 * r + 20;
 	gp_pixmap *text = gp_pixmap_alloc(w, h, GP_PIXEL_G8);
 	gp_pixmap *halo = gp_pixmap_alloc(w, h, GP_PIXEL_G8);

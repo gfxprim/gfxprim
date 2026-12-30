@@ -14,12 +14,13 @@
 static gp_size text_size(gp_size add_size, const gp_text_style *style,
                          const char *str, size_t len)
 {
-	return add_size + gp_text_wbbox_len(style, str, len);
+	return add_size + gp_text_width_len(style, GP_TEXT_BOX_ADVANCE, str, len);
 }
 
 static size_t max_chars(const gp_text_style *style, gp_size w, const char *str)
 {
-	gp_size dots_size = gp_text_wbbox(style, "...");
+	/* The dots after the text are drawn with their bearing */
+	gp_size dots_size = gp_text_width(style, GP_TEXT_BOX_BEARING, "...");
 	size_t left = 0, right = strlen(str);
 
 	for (;;) {

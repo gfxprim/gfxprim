@@ -518,7 +518,7 @@ gp_size gp_text_raw(gp_pixmap *pixmap, const gp_text_style *style,
 	}
 
 ret:
-	return gp_text_width_len(style, GP_TEXT_LEN_BBOX, str, max_chars);
+	return gp_text_width_len(style, GP_TEXT_BOX, str, max_chars);
 }
 
 static void glyph_1BPP(gp_pixmap *pixmap, const gp_text_style *style,

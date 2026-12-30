@@ -7,6 +7,7 @@
 #include <widgets/gp_widgets.h>
 #include "tst_test.h"
 #include "common.h"
+#include "bearing_font.h"
 
 static int tbox_new(void)
 {
@@ -1646,6 +1647,187 @@ static int tbox_view_delete(void)
 }
 
 /*
+ * The cursor at the end of a scrolled text and the text itself must not be
+ * drawn over the right padding. The cursor is one pixel wide and may touch the
+ * first pixel of the padding.
+ */
+static int tbox_view_padding(void)
+{
+	const char *text = "tAgejwk]P~1+q$`4pGx'S6";
+	gp_widget_render_ctx ctx = view_ctx;
+	gp_offset offset = {};
+	gp_pixmap *pixmap;
+	unsigned int w, y;
+	int fail = 0;
+
+	pixmap = gp_pixmap_alloc(200, 40, GP_PIXEL_RGB888);
+	if (!pixmap) {
+		tst_msg("Pixmap allocation failure");
+		return TST_UNTESTED;
+	}
+
+	ctx.buf = pixmap;
+	ctx.padd = 4;
+	ctx.cur_thick = 1;
+	ctx.fg_color = 0xffffff;
+	ctx.bg_color = 0xffffff;
+
+	for (w = 40; w < 120; w++) {
+		gp_widget *tbox = gp_widget_tbox_new(text, 0, 10, 0, NULL, 0);
+
+		tbox->w = w;
+		tbox->h = gp_text_ascent(&view_font) + 2 * ctx.padd;
+		tbox->focused = 1;
+		gp_widget_tbox_cursor_set(tbox, 0, GP_SEEK_END);
+
+		gp_widget_ops_render(tbox, &offset, &ctx, 0);
+
+		for (y = ctx.padd; y < tbox->h - ctx.padd; y++) {
+			if (gp_getpixel(pixmap, w - ctx.padd + 1, y) != 0xffffff) {
+				tst_msg("Width %u: padding overdrawn", w);
+				fail++;
+				break;
+			}
+		}
+
+		gp_widget_free(tbox);
+	}
+
+	gp_pixmap_free(pixmap);
+
+	return fail ? TST_FAILED : TST_PASSED;
+}
+
+/*
+ * Renders a textbox with the bearing_font, selected text is not highlighted.
+ */
+static void bearing_render(gp_widget *tbox, gp_widget_render_ctx *ctx, gp_pixmap *pixmap)
+{
+	gp_offset offset = {};
+
+	*ctx = view_ctx;
+	ctx->buf = pixmap;
+	ctx->font = &bearing_font;
+	ctx->padd = 4;
+	ctx->fg_color = 0xffffff;
+	ctx->bg_color = 0xffffff;
+	ctx->sel_color = 0xffffff;
+
+	tbox->w = pixmap->w;
+	tbox->h = gp_text_height(&bearing_font) + 2 * ctx->padd;
+
+	gp_fill(pixmap, 0xffffff);
+	gp_widget_ops_render(tbox, &offset, ctx, GP_WIDGET_REDRAW);
+}
+
+/*
+ * A first letter with a negative bearing must not be drawn over the left
+ * padding and a click has to match what was drawn.
+ */
+static int tbox_view_bearing(void)
+{
+	gp_widget_render_ctx ctx;
+	gp_pixmap *pixmap = gp_pixmap_alloc(60, 20, GP_PIXEL_RGB888);
+	gp_widget *tbox = gp_widget_tbox_new("jab", 0, 10, 0, NULL, 0);
+	gp_coord y;
+	int ret = TST_FAILED;
+
+	if (!pixmap || !tbox) {
+		tst_msg("Allocation failure");
+		goto exit;
+	}
+
+	bearing_render(tbox, &ctx, pixmap);
+
+	for (y = ctx.padd; y < (gp_coord)tbox->h - ctx.padd; y++) {
+		if (gp_getpixel(pixmap, ctx.padd - 1, y) != 0xffffff) {
+			tst_msg("Left padding overdrawn");
+			goto exit;
+		}
+	}
+
+	if (gp_getpixel(pixmap, ctx.padd, ctx.padd) == 0xffffff) {
+		tst_msg("The 'j' does not start at the padding");
+		goto exit;
+	}
+
+	/*
+	 * The pen starts two pixels after the padding and the 'j' advance is
+	 * six, this is the last pixel that is closer to the start of the 'j'.
+	 */
+	events_state.cursor_x = ctx.padd + 2 + 6/2 - 1;
+	events_state.cursor_y = ctx.padd;
+
+	gp_event ev = {
+		.type = GP_EV_KEY,
+		.code = GP_EV_KEY_DOWN,
+		.key = {.key = GP_BTN_LEFT},
+		.st = &events_state,
+	};
+
+	gp_widget_ops_event(tbox, &ctx, &ev);
+	if (gp_widget_tbox_cursor_get(tbox).chars) {
+		tst_msg("Click on the left half of 'j' moved the cursor after it");
+		goto exit;
+	}
+
+	ret = TST_PASSED;
+exit:
+	events_state.cursor_x = 0;
+	events_state.cursor_y = 0;
+	gp_pixmap_free(pixmap);
+	gp_widget_free(tbox);
+	return ret;
+}
+
+/*
+ * A selected letter has to be drawn at the same place as a not selected one,
+ * regardless of the bearing of the letters around.
+ *
+ * The 'j' is only at the start, elsewhere it would reach over the previous
+ * letter and the selection background is drawn over that part.
+ */
+static int tbox_view_sel(void)
+{
+	static const char *const texts[] = {"ab", "ba", "jab"};
+	gp_pixmap *plain = gp_pixmap_alloc(80, 20, GP_PIXEL_RGB888);
+	gp_pixmap *sel = gp_pixmap_alloc(80, 20, GP_PIXEL_RGB888);
+	gp_widget *tbox = gp_widget_tbox_new("", 0, 10, 0, NULL, 0);
+	gp_widget_render_ctx ctx;
+	unsigned int t, i;
+	int fail = 0;
+
+	if (!plain || !sel || !tbox) {
+		tst_msg("Allocation failure");
+		fail++;
+		goto exit;
+	}
+
+	for (t = 0; t < GP_ARRAY_SIZE(texts); t++) {
+		gp_widget_tbox_set(tbox, texts[t]);
+		bearing_render(tbox, &ctx, plain);
+
+		for (i = 0; i < strlen(texts[t]); i++) {
+			gp_widget_tbox_sel_set(tbox, i, GP_SEEK_SET, 1);
+			bearing_render(tbox, &ctx, sel);
+
+			if (memcmp(plain->pixels, sel->pixels,
+			           plain->bytes_per_row * plain->h)) {
+				tst_msg("'%s' selected letter %u '%c' moved",
+				        texts[t], i, texts[t][i]);
+				fail++;
+			}
+		}
+	}
+
+exit:
+	gp_pixmap_free(plain);
+	gp_pixmap_free(sel);
+	gp_widget_free(tbox);
+	return fail ? TST_FAILED : TST_PASSED;
+}
+
+/*
  * A selection must not survive a change of the text, it could end up after the
  * end of a shorter one.
  */
@@ -2482,6 +2664,15 @@ const struct tst_suite tst_suite = {
 
 		{.name = "tbox view delete",
 		 .tst_fn = tbox_view_delete},
+
+		{.name = "tbox view padding",
+		 .tst_fn = tbox_view_padding},
+
+		{.name = "tbox view bearing",
+		 .tst_fn = tbox_view_bearing},
+
+		{.name = "tbox view selection",
+		 .tst_fn = tbox_view_sel},
 
 		{.name = "tbox set clears selection",
 		 .tst_fn = tbox_set_clears_sel,

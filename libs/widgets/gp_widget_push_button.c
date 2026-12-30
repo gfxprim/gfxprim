@@ -41,7 +41,7 @@ static unsigned int min_w(gp_widget *self, const gp_widget_render_ctx *ctx)
 		ret += GP_ODD_UP(gp_text_ascent(font));
 
 	if (priv->label && has_stock(priv))
-		ret += gp_text_wbbox(font, " ");
+		ret += gp_text_width(font, GP_TEXT_ADVANCE, " ");
 
 	return ret;
 }
@@ -77,7 +77,7 @@ static void render(gp_widget *self, const gp_offset *offset,
 
 	unsigned int asc = gp_text_ascent(ctx->font);
 	unsigned int asc_half = asc/2;
-	unsigned int spc = gp_text_wbbox(ctx->font, " ");
+	unsigned int spc = gp_text_width(ctx->font, GP_TEXT_ADVANCE, " ");
 	unsigned int cx = x + w/2;
 	unsigned int cy = y + h/2;
 
