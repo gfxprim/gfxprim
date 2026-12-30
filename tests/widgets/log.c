@@ -111,6 +111,7 @@ static int log_structured_lines(void)
 		.text = text,
 		.prefix_style = {.tattr = GP_TATTR_BOLD, .color = GP_WIDGETS_COL_RED},
 		.text_style = {.color = GP_WIDGETS_COL_GRAY},
+		.wrap = GP_TEXT_WRAP_SPACES,
 	};
 	const gp_widget_log_line *ret;
 	gp_widget *log;
@@ -146,7 +147,19 @@ static int log_structured_lines(void)
 		return TST_FAILED;
 	}
 
+	if (ret->wrap != GP_TEXT_WRAP_SPACES) {
+		tst_msg("Wrong line wrap %u", ret->wrap);
+		return TST_FAILED;
+	}
+
 	gp_widget_log_append(log, "plain");
+
+	/* Plain lines wrap at the Unicode line break opportunities */
+	ret = gp_widget_log_line_get(log, 1);
+	if (!ret || ret->wrap != GP_TEXT_WRAP_UNICODE) {
+		tst_msg("Wrong plain line wrap");
+		return TST_FAILED;
+	}
 
 	/* Stamps are not shown by default */
 	if (check_fmt(log, 0, "<alice> hello") || check_fmt(log, 1, "plain"))

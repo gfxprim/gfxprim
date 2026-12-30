@@ -200,20 +200,17 @@ static gp_size text_indent(struct layout *layout, gp_size tx)
 }
 
 /*
- * Returns how many bytes of the text fit into width, never splits an UTF-8
- * character. With force at least one character is returned.
+ * Wraps the first row of the text of a log line, which starts at tx after the
+ * stamp and the prefix. The row is empty if there is no space for a character.
  */
-static size_t text_fit(const gp_text_style *font, const char *text, gp_size width, int force)
+static gp_utf8_pos first_row(struct layout *layout, const gp_text_style *font,
+                             const char **text, gp_size tx,
+                             enum gp_text_wrap_type wrap)
 {
-	size_t bytes = gp_text_fit_width(font, text, width).bytes;
+	if (tx && tx + gp_text_max_width(font, 1) > layout->line_w)
+		return gp_utf8_pos_first();
 
-	if (!bytes && force && *text) {
-		bytes = 1;
-		while (((unsigned char)text[bytes] & 0xc0) == 0x80)
-			bytes++;
-	}
-
-	return bytes;
+	return gp_text_wrap(font, text, layout->line_w - tx, wrap);
 }
 
 /*
@@ -228,11 +225,10 @@ static size_t line_rows(struct layout *layout, const gp_widget_log_line *line)
 	const char *text = line->text;
 	size_t rows = 1;
 
-	if (tx < layout->line_w)
-		text += text_fit(font, text, layout->line_w - tx, 0);
+	first_row(layout, font, &text, tx, line->wrap);
 
 	while (*text) {
-		text += text_fit(font, text, layout->line_w - indent, 1);
+		gp_text_wrap(font, &text, layout->line_w - indent, line->wrap);
 		rows++;
 	}
 
@@ -255,11 +251,11 @@ static gp_coord render_line(struct layout *layout, const gp_widget_log_line *lin
 	int flags = GP_VALIGN_BELOW | GP_ALIGN_RIGHT;
 	gp_size tx = text_x(layout, line);
 	gp_size indent = text_indent(layout, tx);
-	const char *text = line->text;
-	size_t chars;
+	const char *text = line->text, *row = text;
+	gp_utf8_pos len;
 
 	/* The first row has the stamp and the prefix */
-	chars = tx < layout->line_w ? text_fit(font, text, layout->line_w - tx, 0) : 0;
+	len = first_row(layout, font, &text, tx, line->wrap);
 
 	if (!skip) {
 		char buf[64];
@@ -290,10 +286,8 @@ static gp_coord render_line(struct layout *layout, const gp_widget_log_line *lin
 			         "%s", line->prefix);
 		}
 
-		if (chars) {
-			gp_print(ctx->buf, font, x + tx, y, flags, color, ctx->fg_color,
-			         "%.*s", (int)chars, text);
-		}
+		gp_text_ext(ctx->buf, font, x + tx, y, flags, color, ctx->fg_color,
+		            row, len.chars);
 
 		y += row_h;
 		max_rows--;
@@ -301,21 +295,18 @@ static gp_coord render_line(struct layout *layout, const gp_widget_log_line *lin
 		skip--;
 	}
 
-	text += chars;
-
 	while (*text && max_rows) {
-		chars = text_fit(font, text, layout->line_w - indent, 1);
+		row = text;
+		len = gp_text_wrap(font, &text, layout->line_w - indent, line->wrap);
 
 		if (skip) {
 			skip--;
 		} else {
-			gp_print(ctx->buf, font, x + indent, y, flags, color, ctx->fg_color,
-			         "%.*s", (int)chars, text);
+			gp_text_ext(ctx->buf, font, x + indent, y, flags, color, ctx->fg_color,
+			            row, len.chars);
 			y += row_h;
 			max_rows--;
 		}
-
-		text += chars;
 	}
 
 	return y;

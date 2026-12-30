@@ -42,6 +42,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <utils/gp_cbuffer.h>
+#include <text/gp_text_metric.h>
 #include <widgets/gp_widget_types.h>
 
 /**
@@ -80,6 +81,16 @@ typedef struct gp_widget_log_line {
 	gp_widget_log_style prefix_style;
 	/** @brief A text style. */
 	gp_widget_log_style text_style;
+	/**
+	 * @brief How the line is wrapped.
+	 *
+	 * The default GP_TEXT_WRAP_UNICODE is 0, GP_TEXT_WRAP_SPACES is useful
+	 * for text such as URLs, paths or code.
+	 *
+	 * In all modes the lines are broken after mandatory breaks, e.g. a
+	 * '\n', and words that do not fit into a row are cut.
+	 */
+	enum gp_text_wrap_type wrap;
 } gp_widget_log_line;
 
 /**
