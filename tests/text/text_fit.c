@@ -42,7 +42,7 @@ static int text_fit_width(void)
 
 	for (i = 0; i < GP_ARRAY_SIZE(fit_tests); i++) {
 		const struct fit_test *t = &fit_tests[i];
-		gp_size width = gp_text_wbbox(&style, t->fits);
+		gp_size width = gp_text_width(&style, GP_TEXT_BOX, t->fits);
 		gp_utf8_pos ret = gp_text_fit_width(&style, t->str, width);
 
 		if (ret.bytes != t->exp.bytes || ret.chars != t->exp.chars) {

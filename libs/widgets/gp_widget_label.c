@@ -41,8 +41,8 @@ static unsigned int min_w(gp_widget *self, const gp_widget_render_ctx *ctx)
 	if (label->width) {
 		max_width = gp_text_max_width_chars(font, label->set, label->width);
 	} else {
-		max_width = GP_MAX(gp_text_wbbox(font, label->text_fmt),
-		                   gp_text_wbbox(font, label->text));
+		max_width = GP_MAX(gp_text_width(font, GP_TEXT_BOX, label->text_fmt),
+		                   gp_text_width(font, GP_TEXT_BOX, label->text));
 	}
 
 	if ((label->flags & GP_WIDGET_LABEL_FRAME) && !label->padd)

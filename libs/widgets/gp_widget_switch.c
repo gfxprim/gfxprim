@@ -41,10 +41,10 @@ static unsigned int min_w(gp_widget *self, const gp_widget_render_ctx *ctx)
 	unsigned int off_text_w = 0;
 
 	if (priv->on_label)
-		on_text_w = gp_text_wbbox(font, priv->on_label) + ctx->padd;
+		on_text_w = gp_text_width(font, GP_TEXT_BOX, priv->on_label) + ctx->padd;
 
 	if (priv->off_label)
-		off_text_w = gp_text_wbbox(font, priv->off_label) + ctx->padd;
+		off_text_w = gp_text_width(font, GP_TEXT_BOX, priv->off_label) + ctx->padd;
 
 	priv->max_label_width = GP_MAX(on_text_w, off_text_w);
 

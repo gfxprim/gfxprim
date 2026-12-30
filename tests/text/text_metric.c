@@ -135,7 +135,7 @@ static int spaces_have_no_box(void)
 	init_styles();
 
 	for (s = 0; s < style_cnt; s++) {
-		gp_size w = gp_text_wbbox(&styles[s], "   ");
+		gp_size w = gp_text_width(&styles[s], GP_TEXT_BOX, "   ");
 
 		if (w) {
 			tst_msg("style %u: box of spaces is %u pixels", s, w);
@@ -179,7 +179,7 @@ static int check_render(gp_pixmap *buf, const gp_text_style *style,
                         const char *str, int flags, gp_coord x,
                         gp_coord box_left, const char *what)
 {
-	gp_size w = gp_text_wbbox(style, str);
+	gp_size w = gp_text_width(style, GP_TEXT_BOX, str);
 	gp_coord left, right, box_right = box_left + w;
 
 	gp_fill(buf, 0);
@@ -218,7 +218,7 @@ static int box_fits_text(void)
 			const gp_text_style *style = &styles[s];
 			const char *str = strs[i], *first = str;
 			gp_coord bearing = gp_glyph_bearing_x(style, gp_utf8_next(&first));
-			gp_size w = gp_text_wbbox(style, str);
+			gp_size w = gp_text_width(style, GP_TEXT_BOX, str);
 
 			failed += check_render(buf, style, str, GP_ALIGN_RIGHT,
 			                       100, 100, "starting at x");
@@ -374,14 +374,14 @@ static int fit_width_is_longest_prefix(void)
 			for (width = 0; width < 200; width++) {
 				size_t fit = gp_text_fit_width(&styles[s], str, width).chars;
 
-				if (gp_text_wbbox_len(&styles[s], str, fit) > width) {
+				if (gp_text_width_len(&styles[s], GP_TEXT_BOX, str, fit) > width) {
 					tst_msg("style %u '%s' width %u: %zu chars overflow",
 					        s, str, width, fit);
 					failed++;
 				}
 
 				if (fit < n &&
-				    gp_text_wbbox_len(&styles[s], str, fit + 1) <= width) {
+				    gp_text_width_len(&styles[s], GP_TEXT_BOX, str, fit + 1) <= width) {
 					tst_msg("style %u '%s' width %u: %zu chars, one more fits",
 					        s, str, width, fit);
 					failed++;

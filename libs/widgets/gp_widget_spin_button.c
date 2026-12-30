@@ -25,7 +25,7 @@ static unsigned int min_w(gp_widget *self, const gp_widget_render_ctx *ctx)
 	const gp_text_style *font = gp_widget_focused_font(ctx, 1);
 
 	for (i = 0; i < gp_widget_choice_cnt_get(self); i++) {
-		unsigned int len = gp_text_wbbox(font, call_get_choice(self, i));
+		unsigned int len = gp_text_width(font, GP_TEXT_BOX, call_get_choice(self, i));
 		max_len = GP_MAX(max_len, len);
 	}
 

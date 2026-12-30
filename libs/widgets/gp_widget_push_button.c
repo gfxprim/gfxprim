@@ -35,7 +35,7 @@ static unsigned int min_w(gp_widget *self, const gp_widget_render_ctx *ctx)
 	unsigned int ret = 2 * ctx->padd;
 
 	if (priv->label)
-		ret += gp_text_wbbox(font, priv->label);
+		ret += gp_text_width(font, GP_TEXT_BOX, priv->label);
 
 	if (has_stock(priv))
 		ret += GP_ODD_UP(gp_text_ascent(font));

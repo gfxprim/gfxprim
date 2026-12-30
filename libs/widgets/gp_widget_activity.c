@@ -30,7 +30,7 @@ static unsigned int min_w(gp_widget *self, const gp_widget_render_ctx *ctx)
 	max_width = 5 * ctx->padd + 5 * (2*gp_text_ascent(font)/3);
 
 	if (activity->label)
-		max_width = GP_MAX(max_width, gp_text_wbbox(font, activity->label));
+		max_width = GP_MAX(max_width, gp_text_width(font, GP_TEXT_BOX, activity->label));
 
 	return max_width + 2 * ctx->padd;
 }

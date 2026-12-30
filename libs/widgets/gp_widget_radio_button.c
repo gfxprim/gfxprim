@@ -22,7 +22,7 @@ static unsigned int min_w(gp_widget *self, const gp_widget_render_ctx *ctx)
 	unsigned int i, w;
 
 	for (i = 0; i < gp_widget_choice_cnt_get(self); i++) {
-		w = gp_text_wbbox(font, call_get_choice(self, i));
+		w = gp_text_width(font, GP_TEXT_BOX, call_get_choice(self, i));
 		text_w = GP_MAX(text_w, w);
 	}
 

@@ -69,10 +69,10 @@ static unsigned int min_w(gp_widget *self, const gp_widget_render_ctx *ctx)
 	unsigned int ret = gp_widget_size_units_get(&graph->min_w, ctx);
 
 	if (graph->x_label)
-		ret = GP_MAX(ret, gp_text_wbbox(ctx->font, graph->x_label));
+		ret = GP_MAX(ret, gp_text_width(ctx->font, GP_TEXT_BOX, graph->x_label));
 
 	if (graph->y_label)
-		ret = GP_MAX(ret, gp_text_wbbox(ctx->font, graph->y_label) + ctx->padd);
+		ret = GP_MAX(ret, gp_text_width(ctx->font, GP_TEXT_BOX, graph->y_label) + ctx->padd);
 
 	return ret;
 }

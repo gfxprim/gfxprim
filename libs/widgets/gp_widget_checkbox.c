@@ -25,7 +25,7 @@ static unsigned int min_w(gp_widget *self, const gp_widget_render_ctx *ctx)
 	unsigned int text_w = 0;
 
 	if (priv->label)
-		text_w = gp_text_wbbox(font, priv->label) + ctx->padd;
+		text_w = gp_text_width(font, GP_TEXT_BOX, priv->label) + ctx->padd;
 
 	return text_a + text_w;
 }

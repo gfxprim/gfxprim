@@ -132,22 +132,6 @@ gp_size gp_text_width_len(const gp_text_style *style, enum gp_text_width_type ty
 gp_size gp_text_width(const gp_text_style *style, enum gp_text_width_type type, const char *str);
 
 /**
- * @brief Calculates the GP_TEXT_BOX width, see gp_text_width_len().
- */
-static inline gp_size gp_text_wbbox_len(const gp_text_style *style, const char *str, size_t len)
-{
-	return gp_text_width_len(style, GP_TEXT_BOX, str, len);
-}
-
-/**
- * @brief Calculates the GP_TEXT_BOX width, see gp_text_width().
- */
-static inline gp_size gp_text_wbbox(const gp_text_style *style, const char *str)
-{
-	return gp_text_width(style, GP_TEXT_BOX, str);
-}
-
-/**
  * @brief Counts maximal width for len characters.
  *
  * @param style A text style + font formatting.

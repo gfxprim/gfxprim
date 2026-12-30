@@ -89,7 +89,7 @@ static int text_wrap(void)
 	unsigned int i, fail = 0;
 
 	for (i = 0; i < GP_ARRAY_SIZE(tests); i++) {
-		gp_size width = gp_text_wbbox(&style, tests[i].width);
+		gp_size width = gp_text_width(&style, GP_TEXT_BOX, tests[i].width);
 		const char *str = tests[i].str;
 		char rows[128] = "";
 

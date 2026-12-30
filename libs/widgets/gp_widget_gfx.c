@@ -44,7 +44,7 @@ void gp_text_fit(gp_pixmap *pix, const gp_text_style *style,
                 gp_coord x, gp_coord y, gp_size w, int align,
 		gp_pixel fg_color, gp_pixel bg_color, const char *str)
 {
-	gp_size text_w = gp_text_wbbox(style, str);
+	gp_size text_w = gp_text_width(style, GP_TEXT_BOX, str);
 
 	if (text_w > w) {
 		int chars = max_chars(style, w, str);

@@ -27,7 +27,7 @@ static unsigned int min_w(gp_widget *self, const gp_widget_render_ctx *ctx)
 	struct button_payload *b = GP_WIDGET_PAYLOAD(self);
 
 	if (b->label)
-		ret += gp_text_wbbox(font, b->label);
+		ret += gp_text_width(font, GP_TEXT_BOX, b->label);
 
 	if (b->type & GP_BUTTON_TYPE_MASK)
 		ret += GP_ODD_UP(gp_text_ascent(font));

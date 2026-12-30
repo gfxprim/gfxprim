@@ -1494,7 +1494,7 @@ static int tbox_view_shorter_text(void)
 		goto exit;
 	}
 
-	tbox->w = gp_text_wbbox(&view_font, "0123456789");
+	tbox->w = gp_text_width(&view_font, GP_TEXT_BOX, "0123456789");
 	tbox->h = gp_text_height(&view_font);
 
 	gp_widget_tbox_history_set(tbox, 3);
@@ -1604,7 +1604,7 @@ static int tbox_view_delete(void)
 		return TST_FAILED;
 	}
 
-	tbox->w = gp_text_wbbox(&view_font, "0123456789");
+	tbox->w = gp_text_width(&view_font, GP_TEXT_BOX, "0123456789");
 	tbox->h = gp_text_height(&view_font);
 
 	view_render(tbox);

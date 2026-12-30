@@ -64,7 +64,7 @@ static gp_size tab_w(gp_widget *self, const gp_widget_render_ctx *ctx,
 	struct gp_widget_tabs *tabs = GP_WIDGET_PAYLOAD(self);
 	const char *label = tabs->tabs[tab].label;
 
-	tabs->tabs[tab].tab_w = gp_text_wbbox(ctx->font_bold, label) + 2 * ctx->padd;
+	tabs->tabs[tab].tab_w = gp_text_width(ctx->font_bold, GP_TEXT_BOX, label) + 2 * ctx->padd;
 
 	return tabs->tabs[tab].tab_w;
 }

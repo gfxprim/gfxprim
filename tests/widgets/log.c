@@ -595,7 +595,7 @@ static int log_wrap_multibyte(void)
 	}
 
 	/* One row high, so home scrolls by the number of rows minus one */
-	log->w = gp_text_wbbox(&scroll_font, five);
+	log->w = gp_text_width(&scroll_font, GP_TEXT_BOX, five);
 	log->h = gp_text_ascent(&scroll_font);
 
 	gp_widget_log_line_append(log, &(gp_widget_log_line){
@@ -659,7 +659,7 @@ static int log_wrap_newline(void)
 		log = gp_widget_log_new(0, 80, 1, 10);
 
 		/* One row high, so home scrolls by the number of rows minus one */
-		log->w = gp_text_wbbox(&scroll_font, tests[i].width);
+		log->w = gp_text_width(&scroll_font, GP_TEXT_BOX, tests[i].width);
 		log->h = gp_text_ascent(&scroll_font);
 
 		gp_widget_log_append(log, tests[i].text);
