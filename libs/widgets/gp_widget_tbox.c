@@ -348,6 +348,7 @@ static int hist_move(gp_widget *self, int dir)
 
 	sel_clr(self);
 	tbox->cur_pos = gp_utf8_pos_last(tbox->buf);
+	tbox->off_left = gp_utf8_pos_first();
 
 	if (pos)
 		tbox->hist_pos = pos;
@@ -1292,6 +1293,7 @@ int gp_widget_tbox_printf(gp_widget *self, const char *fmt, ...)
 	va_end(ap);
 
 	tbox->cur_pos = gp_utf8_pos_last(tbox->buf);
+	tbox->off_left = gp_utf8_pos_first();
 
 	send_set_event(self);
 	gp_widget_redraw(self);
@@ -1314,6 +1316,7 @@ void gp_widget_tbox_set(gp_widget *self, const char *str)
 	strcpy(tbox->buf, str);
 
 	tbox->cur_pos = gp_utf8_pos_last(tbox->buf);
+	tbox->off_left = gp_utf8_pos_first();
 
 	send_set_event(self);
 	gp_widget_redraw(self);

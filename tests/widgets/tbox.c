@@ -1432,6 +1432,127 @@ static int tbox_history_set_text(void)
 	return TST_PASSED;
 }
 
+static gp_text_style view_font = GP_DEFAULT_TEXT_STYLE;
+
+static gp_widget_render_ctx view_ctx = {
+	.pixel_type = GP_PIXEL_RGB888,
+	.font = &view_font,
+	.font_bold = &view_font,
+	.font_mono = &view_font,
+	.font_mono_bold = &view_font,
+};
+
+static void view_render(gp_widget *tbox)
+{
+	gp_offset offset = {};
+
+	gp_widget_ops_render(tbox, &offset, &view_ctx, 0);
+}
+
+/* Clicks at the left edge of the tbox and returns the cursor position */
+static size_t click_left_edge(gp_widget *tbox)
+{
+	gp_event ev = {
+		.type = GP_EV_KEY,
+		.code = GP_EV_KEY_DOWN,
+		.key = {.key = GP_BTN_LEFT},
+		.st = &events_state,
+	};
+
+	events_state.cursor_x = 0;
+	events_state.cursor_y = 0;
+
+	gp_widget_ops_event(tbox, &view_ctx, &ev);
+
+	return gp_widget_tbox_cursor_get(tbox).chars;
+}
+
+/*
+ * A text that does not fit scrolls the view to the right, a shorter text
+ * set or recalled afterwards has to be shown from the start again.
+ */
+static int tbox_view_shorter_text(void)
+{
+	const char *long_text = "0123456789abcdefghijklmnopqrstuvwxyz";
+	gp_pixmap *pixmap;
+	gp_widget *tbox;
+	int ret = TST_FAILED;
+	size_t pos;
+
+	pixmap = gp_pixmap_alloc(1000, 100, GP_PIXEL_RGB888);
+	if (!pixmap) {
+		tst_msg("Pixmap allocation failure");
+		return TST_UNTESTED;
+	}
+
+	view_ctx.buf = pixmap;
+
+	tbox = gp_widget_tbox_new("", 0, 10, 0, NULL, 0);
+	if (!tbox) {
+		tst_msg("Allocation failure");
+		goto exit;
+	}
+
+	tbox->w = gp_text_wbbox(&view_font, "0123456789");
+	tbox->h = gp_text_height(&view_font);
+
+	gp_widget_tbox_history_set(tbox, 3);
+	commit(tbox, "abc");
+	commit(tbox, long_text);
+
+	/* The newest, long text shown with the cursor at the end */
+	send_keypress(tbox, GP_KEY_UP);
+	view_render(tbox);
+
+	pos = click_left_edge(tbox);
+	if (pos == 0) {
+		tst_msg("Long text view not scrolled");
+		goto exit;
+	}
+
+	/* The short text fits and is shown from the start */
+	send_keypress(tbox, GP_KEY_UP);
+	if (check_text(tbox, "abc", "up"))
+		goto exit;
+
+	view_render(tbox);
+
+	pos = click_left_edge(tbox);
+	if (pos != 0) {
+		tst_msg("Recalled short text view starts at %zu", pos);
+		goto exit;
+	}
+
+	/* The same for a text set by the application */
+	gp_widget_tbox_set(tbox, long_text);
+	view_render(tbox);
+	gp_widget_tbox_set(tbox, "def");
+	view_render(tbox);
+
+	pos = click_left_edge(tbox);
+	if (pos != 0) {
+		tst_msg("Set short text view starts at %zu", pos);
+		goto exit;
+	}
+
+	gp_widget_tbox_set(tbox, long_text);
+	view_render(tbox);
+	gp_widget_tbox_printf(tbox, "%s", "ghi");
+	view_render(tbox);
+
+	pos = click_left_edge(tbox);
+	if (pos != 0) {
+		tst_msg("Printed short text view starts at %zu", pos);
+		goto exit;
+	}
+
+	ret = TST_PASSED;
+exit:
+	gp_widget_free(tbox);
+	gp_pixmap_free(pixmap);
+	return ret;
+}
+
 /*
  * Resizing the history keeps the newest texts, size 0 disables it.
  */
@@ -1620,6 +1741,9 @@ const struct tst_suite tst_suite = {
 		{.name = "tbox history set text",
 		 .tst_fn = tbox_history_set_text,
 		 .flags = TST_CHECK_MALLOC},
+
+		{.name = "tbox view shorter text",
+		 .tst_fn = tbox_view_shorter_text},
 
 		{.name = "tbox history resize",
 		 .tst_fn = tbox_history_resize,
