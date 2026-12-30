@@ -299,6 +299,9 @@ static int pbar_event(gp_widget *self, const gp_widget_render_ctx *ctx,
 		if (ev->code == GP_EV_KEY_UP)
 			return 0;
 
+		if (gp_widget_key_mod_pressed(ev))
+			return 0;
+
 		switch (ev->val) {
 		case GP_BTN_LEFT:
 			return pbar_coord_to_val(self, ctx, ev->st->cursor_x);

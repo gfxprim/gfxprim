@@ -516,26 +516,6 @@ static int handle_focus(gp_widget *self, const gp_widget_render_ctx *ctx, gp_eve
 			gp_widget_ops_render_focus_xy(self, ctx, ev->st->cursor_x, ev->st->cursor_y);
 			return 0;
 		}
-
-#ifdef GP_WIDGET_KEYS_MOD_FOCUS
-		if (!gp_ev_any_key_pressed(ev, GP_WIDGET_KEYS_MOD_FOCUS))
-			return 0;
-
-		switch (ev->val) {
-		case GP_WIDGET_KEY_FOCUS_LEFT:
-			gp_widget_ops_render_focus(self, GP_FOCUS_LEFT);
-			return 1;
-		case GP_WIDGET_KEY_FOCUS_RIGHT:
-			gp_widget_ops_render_focus(self, GP_FOCUS_RIGHT);
-			return 1;
-		case GP_WIDGET_KEY_FOCUS_UP:
-			gp_widget_ops_render_focus(self, GP_FOCUS_UP);
-			return 1;
-		case GP_WIDGET_KEY_FOCUS_DOWN:
-			gp_widget_ops_render_focus(self, GP_FOCUS_DOWN);
-			return 1;
-		}
-#endif /* GP_WIDGET_KEYS_MOD_FOCUS */
 	break;
 	case GP_EV_REL:
 		if (ev->code == GP_EV_REL_WHEEL) {
@@ -544,6 +524,38 @@ static int handle_focus(gp_widget *self, const gp_widget_render_ctx *ctx, gp_eve
 		}
 	break;
 	}
+
+	return 0;
+}
+
+/*
+ * Moves focus with arrow keys, called only for events that were not handled by
+ * the focused widget.
+ */
+static int handle_focus_arrows(gp_widget *self, gp_event *ev)
+{
+#ifdef GP_WIDGET_KEYS_MOD_FOCUS
+	if (ev->type != GP_EV_KEY || ev->code == GP_EV_KEY_UP)
+		return 0;
+
+	if (!gp_ev_any_key_pressed(ev, GP_WIDGET_KEYS_MOD_FOCUS))
+		return 0;
+
+	switch (ev->val) {
+	case GP_WIDGET_KEY_FOCUS_LEFT:
+		gp_widget_ops_render_focus(self, GP_FOCUS_LEFT);
+		return 1;
+	case GP_WIDGET_KEY_FOCUS_RIGHT:
+		gp_widget_ops_render_focus(self, GP_FOCUS_RIGHT);
+		return 1;
+	case GP_WIDGET_KEY_FOCUS_UP:
+		gp_widget_ops_render_focus(self, GP_FOCUS_UP);
+		return 1;
+	case GP_WIDGET_KEY_FOCUS_DOWN:
+		gp_widget_ops_render_focus(self, GP_FOCUS_DOWN);
+		return 1;
+	}
+#endif /* GP_WIDGET_KEYS_MOD_FOCUS */
 
 	return 0;
 }
@@ -559,6 +571,9 @@ int gp_widget_input_event(gp_widget *self, const gp_widget_render_ctx *ctx,
 	handled = gp_widget_ops_event(self, ctx, ev);
 	if (handled)
 		return handled;
+
+	if (handle_focus_arrows(self, ev))
+		return 1;
 
 	return gp_app_send_event(GP_WIDGET_EVENT_INPUT, ev);
 }

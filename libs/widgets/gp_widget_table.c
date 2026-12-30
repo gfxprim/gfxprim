@@ -669,6 +669,9 @@ static int event(gp_widget *self, const gp_widget_render_ctx *ctx, gp_event *ev)
 		if (ev->code == GP_EV_KEY_UP)
 			return 0;
 
+		if (gp_widget_key_mod_pressed(ev))
+			return 0;
+
 		switch (ev->val) {
 		case GP_KEY_DOWN:
 			if (gp_ev_key_pressed(ev, GP_KEY_LEFT_SHIFT))
@@ -682,12 +685,6 @@ static int event(gp_widget *self, const gp_widget_render_ctx *ctx, gp_event *ev)
 
 			return move_up(self, ctx, 1);
 		break;
-		}
-
-		if (gp_widget_key_mod_pressed(ev))
-			return 0;
-
-		switch (ev->val) {
 		case GP_KEY_PAGE_UP:
 			return move_up(self, ctx, display_rows(self, ctx));
 		case GP_KEY_PAGE_DOWN:

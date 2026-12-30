@@ -463,6 +463,270 @@ fail:
 	return TST_FAILED;
 }
 
+static void send_ctrl_arrow(gp_widget *layout, int key)
+{
+	gp_event ev = {
+		.type = GP_EV_KEY,
+		.code = GP_EV_KEY_DOWN,
+		.key = {.key = key},
+		.st = &events_state,
+	};
+
+	state_press(GP_KEY_LEFT_CTRL);
+	gp_widget_input_event(layout, &dummy_ctx, &ev);
+	state_release(GP_KEY_LEFT_CTRL);
+}
+
+static int arrow_used;
+
+static int use_right(gp_widget_event *ev)
+{
+	if (ev->type != GP_WIDGET_EVENT_INPUT)
+		return 0;
+
+	if (ev->input_ev->type != GP_EV_KEY || ev->input_ev->val != GP_KEY_RIGHT)
+		return 0;
+
+	arrow_used++;
+
+	return 1;
+}
+
+/*
+ * G = grid[ a | b | c ], b uses the right arrow
+ *
+ * Ctrl+arrow moves the focus only if the focused widget did not use it.
+ */
+static int focus_ctrl_arrow(void)
+{
+	gp_widget *G, *a, *b, *c;
+
+	G = gp_widget_grid_new(3, 1, 0);
+	a = gp_widget_button_new("a", GP_BUTTON_LABEL);
+	b = gp_widget_button_new("b", GP_BUTTON_LABEL);
+	c = gp_widget_button_new("c", GP_BUTTON_LABEL);
+
+	if (!G || !a || !b || !c) {
+		tst_msg("Allocation failure");
+		return TST_FAILED;
+	}
+
+	gp_widget_grid_put(G, 0, 0, a);
+	gp_widget_grid_put(G, 1, 0, b);
+	gp_widget_grid_put(G, 2, 0, c);
+
+	gp_widget_on_event_set(b, use_right, NULL);
+	gp_widget_events_unmask(b, GP_WIDGET_EVENT_INPUT);
+
+	struct expect on_a[] = {{"a", a, 1}, {"b", b, 0}, {"c", c, 0}, {}};
+	struct expect on_b[] = {{"a", a, 0}, {"b", b, 1}, {"c", c, 0}, {}};
+
+	arrow_used = 0;
+
+	gp_widget_ops_render_focus(G, GP_FOCUS_NEXT);
+
+	send_ctrl_arrow(G, GP_KEY_RIGHT);
+	if (check_focused("ctrl+right from a", on_b))
+		goto fail;
+
+	send_ctrl_arrow(G, GP_KEY_RIGHT);
+	if (check_focused("ctrl+right on b", on_b))
+		goto fail;
+
+	if (arrow_used != 1) {
+		tst_msg("Widget got %i ctrl+right expected 1", arrow_used);
+		goto fail;
+	}
+
+	send_ctrl_arrow(G, GP_KEY_LEFT);
+	if (check_focused("ctrl+left from b", on_a))
+		goto fail;
+
+	gp_widget_free(G);
+	return TST_PASSED;
+fail:
+	gp_widget_free(G);
+	return TST_FAILED;
+}
+
+/*
+ * G = grid[ p | b ], ctrl+arrow does not change the progress bar value
+ */
+static int focus_ctrl_arrow_pbar(void)
+{
+	gp_widget *G, *p, *b;
+
+	G = gp_widget_grid_new(2, 1, 0);
+	p = gp_widget_pbar_new(50, 100, GP_WIDGET_PBAR_NONE);
+	b = gp_widget_button_new("b", GP_BUTTON_LABEL);
+
+	if (!G || !p || !b) {
+		tst_msg("Allocation failure");
+		return TST_FAILED;
+	}
+
+	p->no_events = 0;
+
+	gp_widget_grid_put(G, 0, 0, p);
+	gp_widget_grid_put(G, 1, 0, b);
+
+	struct expect on_p[] = {{"p", p, 1}, {"b", b, 0}, {}};
+	struct expect on_b[] = {{"p", p, 0}, {"b", b, 1}, {}};
+
+	gp_widget_ops_render_focus(G, GP_FOCUS_NEXT);
+	if (check_focused("focus next", on_p))
+		goto fail;
+
+	send_ctrl_arrow(G, GP_KEY_RIGHT);
+	if (check_focused("ctrl+right from p", on_b))
+		goto fail;
+
+	if (gp_widget_pbar_val_get(p) != 50) {
+		tst_msg("Ctrl+right changed the progress bar value");
+		goto fail;
+	}
+
+	gp_widget_free(G);
+	return TST_PASSED;
+fail:
+	gp_widget_free(G);
+	return TST_FAILED;
+}
+
+static int table_seek_row(gp_widget *self, int op, unsigned int pos)
+{
+	gp_widget_table_priv *priv = gp_widget_table_priv_get(self);
+
+	switch (op) {
+	case GP_TABLE_ROW_RESET:
+		priv->row_idx = 0;
+	break;
+	case GP_TABLE_ROW_ADVANCE:
+		priv->row_idx += pos;
+	break;
+	case GP_TABLE_ROW_MAX:
+		return 10;
+	}
+
+	return priv->row_idx < 10;
+}
+
+static int table_get_cell(gp_widget *self, gp_widget_table_cell *cell, unsigned int col)
+{
+	(void) self;
+	(void) col;
+
+	cell->text = "x";
+
+	return 1;
+}
+
+/*
+ * G = grid[ b / t ], ctrl+arrow does not move the selected table row
+ */
+static int focus_ctrl_arrow_table(void)
+{
+	static gp_widget_table_col_ops col_ops = {
+		.seek_row = table_seek_row,
+		.get_cell = table_get_cell,
+		.col_map = {{.id = "x"}, {}}
+	};
+	static gp_widget_table_header header[] = {
+		{.col_desc = &col_ops.col_map[0], .label = "x"},
+	};
+	gp_widget *G, *t, *b;
+
+	G = gp_widget_grid_new(1, 2, 0);
+	t = gp_widget_table_new(1, 5, &col_ops, header);
+	b = gp_widget_button_new("b", GP_BUTTON_LABEL);
+
+	if (!G || !t || !b) {
+		tst_msg("Allocation failure");
+		return TST_FAILED;
+	}
+
+	gp_widget_grid_put(G, 0, 0, b);
+	gp_widget_grid_put(G, 0, 1, t);
+
+	gp_widget_table_sel_set(t, 1);
+
+	struct expect on_t[] = {{"t", t, 1}, {"b", b, 0}, {}};
+	struct expect on_b[] = {{"t", t, 0}, {"b", b, 1}, {}};
+
+	gp_widget_ops_render_focus(G, GP_FOCUS_NEXT);
+	send_ctrl_arrow(G, GP_KEY_DOWN);
+	if (check_focused("ctrl+down from b", on_t))
+		goto fail;
+
+	send_ctrl_arrow(G, GP_KEY_UP);
+	if (check_focused("ctrl+up from t", on_b))
+		goto fail;
+
+	if (gp_widget_table_sel_get(t) != 1) {
+		tst_msg("Ctrl+up moved the selected row");
+		goto fail;
+	}
+
+	gp_widget_free(G);
+	return TST_PASSED;
+fail:
+	gp_widget_free(G);
+	return TST_FAILED;
+}
+
+/*
+ * G = grid[ s | b ], s = scroll_area(l), ctrl+arrow does not scroll the area
+ */
+static int focus_ctrl_arrow_scroll_area(void)
+{
+	gp_widget *G, *s, *l, *b;
+
+	G = gp_widget_grid_new(2, 1, 0);
+	l = gp_widget_label_new("A label wider than the scroll area", 0, 0);
+	s = gp_widget_scroll_area_new(50, 50, l);
+	b = gp_widget_button_new("b", GP_BUTTON_LABEL);
+
+	if (!G || !l || !s || !b) {
+		tst_msg("Allocation failure");
+		return TST_FAILED;
+	}
+
+	gp_widget_grid_put(G, 0, 0, s);
+	gp_widget_grid_put(G, 1, 0, b);
+
+	gp_widget_calc_size(G, &dummy_ctx, 0, 0, 1);
+
+	struct expect on_s[] = {{"s", s, 1}, {"b", b, 0}, {}};
+	struct expect on_b[] = {{"s", s, 0}, {"b", b, 1}, {}};
+
+	/* The area itself is focused by a click on the scrollbar */
+	gp_widget_ops_render_focus_xy(G, &dummy_ctx, s->x + 1, s->y + s->h - 1);
+	if (check_focused("focus scrollbar", on_s))
+		goto fail;
+
+	send_ctrl_arrow(G, GP_KEY_RIGHT);
+	if (check_focused("ctrl+right from s", on_b))
+		goto fail;
+
+	/* Can be moved back only if it was scrolled */
+	if (gp_widget_scroll_area_move(s, -1, 0)) {
+		tst_msg("Ctrl+right scrolled the area");
+		goto fail;
+	}
+
+	/* Check that the area could have been scrolled */
+	if (!gp_widget_scroll_area_move(s, 10, 0)) {
+		tst_msg("Area can't be scrolled");
+		goto fail;
+	}
+
+	gp_widget_free(G);
+	return TST_PASSED;
+fail:
+	gp_widget_free(G);
+	return TST_FAILED;
+}
+
 /*
  * G = grid[ T | b ], T = tabs(a)
  */
@@ -1258,6 +1522,22 @@ const struct tst_suite tst_suite = {
 
 		{.name = "focus accepts tab",
 		 .tst_fn = focus_accepts_tab,
+		 .flags = TST_CHECK_MALLOC},
+
+		{.name = "focus ctrl+arrow",
+		 .tst_fn = focus_ctrl_arrow,
+		 .flags = TST_CHECK_MALLOC},
+
+		{.name = "focus ctrl+arrow pbar",
+		 .tst_fn = focus_ctrl_arrow_pbar,
+		 .flags = TST_CHECK_MALLOC},
+
+		{.name = "focus ctrl+arrow table",
+		 .tst_fn = focus_ctrl_arrow_table,
+		 .flags = TST_CHECK_MALLOC},
+
+		{.name = "focus ctrl+arrow scroll area",
+		 .tst_fn = focus_ctrl_arrow_scroll_area,
 		 .flags = TST_CHECK_MALLOC},
 
 		{.name = "focus disable",

@@ -31,7 +31,8 @@ static inline int gp_widget_key_mod_pressed(gp_event *ev)
 
 /**
  * If defined widget focus can be moved with arrow keys when any of these keys
- * is pressed.
+ * is pressed. The focused widget gets the keys first, the focus is moved only
+ * if the widget did not handle them.
  */
 #define GP_WIDGET_KEYS_MOD_FOCUS GP_KEY_LEFT_CTRL, GP_KEY_RIGHT_CTRL
 /** Key to move focus left. */
