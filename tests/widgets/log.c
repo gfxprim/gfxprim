@@ -508,6 +508,74 @@ static int log_scroll(void)
 	return fail ? TST_FAILED : TST_PASSED;
 }
 
+/*
+ * Clears a log that wrapped around and a scrolled one, lines appended after
+ * the clear are stored from the start and the view follows the newest lines.
+ */
+static int log_clear(void)
+{
+	gp_widget *log;
+	gp_pixmap *pixmap;
+	int ret = TST_FAILED;
+
+	pixmap = gp_pixmap_alloc(1000, 1000, GP_PIXEL_RGB888);
+	if (!pixmap) {
+		tst_msg("Pixmap allocation failure");
+		return TST_UNTESTED;
+	}
+
+	scroll_ctx.buf = pixmap;
+
+	log = gp_widget_log_new(0, 80, 5, 4);
+	if (!log) {
+		tst_msg("Allocation failure");
+		gp_pixmap_free(pixmap);
+		return TST_FAILED;
+	}
+
+	log->w = 1000;
+	log->h = 2 * gp_text_ascent(&scroll_font);
+
+	gp_widget_log_clear(log);
+	if (check_lines(log, 0, 0))
+		goto exit;
+
+	/* Wraps around, the slots are reused */
+	append_lines(log, 6);
+
+	send_scroll_key(log, GP_KEY_HOME);
+	if (!gp_widget_log_scroll_rows(log)) {
+		tst_msg("Log not scrolled before the clear");
+		goto exit;
+	}
+
+	log->redraw = 0;
+	gp_widget_log_clear(log);
+
+	if (check_lines(log, 0, 0) || check_scroll(log, 0, "clear"))
+		goto exit;
+
+	if (!log->redraw) {
+		tst_msg("Redraw not requested");
+		goto exit;
+	}
+
+	append_lines(log, 2);
+	if (check_lines(log, 0, 2))
+		goto exit;
+
+	/* Wraps around again after the clear */
+	append_lines(log, 6);
+	if (check_lines(log, 2, 4))
+		goto exit;
+
+	ret = TST_PASSED;
+exit:
+	gp_widget_free(log);
+	gp_pixmap_free(pixmap);
+	return ret;
+}
+
 const struct tst_suite tst_suite = {
 	.suite_name = "log testsuite",
 	.tests = {
@@ -537,6 +605,10 @@ const struct tst_suite tst_suite = {
 
 		{.name = "log scroll",
 		 .tst_fn = log_scroll},
+
+		{.name = "log clear",
+		 .tst_fn = log_clear,
+		 .flags = TST_CHECK_MALLOC},
 
 		{.name = NULL},
 	}

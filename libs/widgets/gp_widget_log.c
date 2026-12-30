@@ -745,6 +745,27 @@ void gp_widget_log_append(gp_widget *self, const char *text)
 	gp_widget_log_line_append(self, &line);
 }
 
+void gp_widget_log_clear(gp_widget *self)
+{
+	GP_WIDGET_TYPE_ASSERT(self, GP_WIDGET_LOG, );
+	struct gp_widget_log *log = GP_WIDGET_PAYLOAD(self);
+	gp_cbuffer_iter iter;
+
+	GP_DEBUG(3, "Clearing log widget (%p)", self);
+
+	/* Appends free the slot they reuse, the slots have to be NULL */
+	GP_CBUFFER_FOREACH(&log->log, &iter) {
+		free(log->logs[iter.idx]);
+		log->logs[iter.idx] = NULL;
+	}
+
+	gp_cbuffer_reset(&log->log);
+	log->scroll_rows = 0;
+	log->stamp_chars = -1;
+
+	gp_widget_redraw(self);
+}
+
 size_t gp_widget_log_scroll_rows(gp_widget *self)
 {
 	GP_WIDGET_TYPE_ASSERT(self, GP_WIDGET_LOG, 0);

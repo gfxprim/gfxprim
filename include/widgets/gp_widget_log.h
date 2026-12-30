@@ -145,6 +145,15 @@ void gp_widget_log_append(gp_widget *self, const char *text);
 void gp_widget_log_line_append(gp_widget *self, const gp_widget_log_line *line);
 
 /**
+ * @brief Removes all lines from the log.
+ *
+ * The view is scrolled back to the bottom, i.e. it follows the newest lines.
+ *
+ * @param self A log widget.
+ */
+void gp_widget_log_clear(gp_widget *self);
+
+/**
  * @brief Returns the number of lines stored in the log.
  *
  * At most max_logs lines are stored, older lines are dropped from the log.
