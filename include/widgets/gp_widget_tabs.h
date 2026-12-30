@@ -261,6 +261,20 @@ int gp_widget_tabs_tab_by_child(gp_widget *self, gp_widget *child);
 const char *gp_widget_tabs_label_get(gp_widget *self, unsigned int tab);
 
 /**
+ * @brief Sets a tab label.
+ *
+ * The label is copied, on a failure the old label is kept.
+ *
+ * @param self A tabs widget.
+ * @param tab A tab index.
+ * @param label A new tab label.
+ *
+ * @return Zero on success, non-zero if tab is out of range or on an
+ *         allocation failure.
+ */
+int gp_widget_tabs_label_set(gp_widget *self, unsigned int tab, const char *label);
+
+/**
  * @brief Returns active tab label.
  *
  * @param self A tabs widget.

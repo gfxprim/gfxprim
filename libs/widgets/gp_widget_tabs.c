@@ -1105,6 +1105,32 @@ const char *gp_widget_tabs_label_get(gp_widget *self, unsigned int tab)
 	return tabs->tabs[tab].label;
 }
 
+int gp_widget_tabs_label_set(gp_widget *self, unsigned int tab, const char *label)
+{
+	GP_WIDGET_TYPE_ASSERT(self, GP_WIDGET_TABS, 1);
+	struct gp_widget_tabs *tabs = GP_WIDGET_PAYLOAD(self);
+	char *new_label;
+
+	if (tab >= gp_vec_len(tabs->tabs)) {
+		GP_WARN("Invalid tab index %u tabs (%p) count %zu",
+			tab, self, gp_vec_len(tabs->tabs));
+		return 1;
+	}
+
+	new_label = strdup(label);
+	if (!new_label)
+		return 1;
+
+	free(tabs->tabs[tab].label);
+	tabs->tabs[tab].label = new_label;
+
+	/* The tab label width changes */
+	gp_widget_resize(self);
+	gp_widget_redraw(self);
+
+	return 0;
+}
+
 const char *gp_widget_tabs_active_label_get(gp_widget *self)
 {
 	GP_WIDGET_TYPE_ASSERT(self, GP_WIDGET_TABS, NULL);

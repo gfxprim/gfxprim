@@ -235,6 +235,64 @@ static int tab_by_child(void)
 	return TST_PASSED;
 }
 
+static int check_label(gp_widget *tabs, unsigned int tab, const char *exp)
+{
+	const char *label = gp_widget_tabs_label_get(tabs, tab);
+
+	if (!label || strcmp(label, exp)) {
+		tst_msg("Tab %u label '%s' expected '%s'", tab, label ? label : "(null)", exp);
+		return 1;
+	}
+
+	return 0;
+}
+
+static int tabs_label_set(void)
+{
+	gp_widget *tabs;
+	int ret = TST_FAILED;
+	const char *labels[] = {
+		"label #1",
+		"label #2",
+	};
+
+	tabs = gp_widget_tabs_new(2, 0, labels, 0);
+	if (!tabs) {
+		tst_msg("Allocation failure");
+		return TST_FAILED;
+	}
+
+	tabs->redraw = 0;
+
+	if (gp_widget_tabs_label_set(tabs, 1, "a longer new label")) {
+		tst_msg("Failed to set label");
+		goto exit;
+	}
+
+	if (check_label(tabs, 1, "a longer new label") ||
+	    check_label(tabs, 0, "label #1"))
+		goto exit;
+
+	if (!tabs->redraw) {
+		tst_msg("Redraw not requested");
+		goto exit;
+	}
+
+	if (!gp_widget_tabs_label_set(tabs, 2, "invalid")) {
+		tst_msg("Label set succeeded for an invalid tab");
+		goto exit;
+	}
+
+	if (check_label(tabs, 1, "a longer new label") ||
+	    check_label(tabs, 0, "label #1"))
+		goto exit;
+
+	ret = TST_PASSED;
+exit:
+	gp_widget_free(tabs);
+	return ret;
+}
+
 const struct tst_suite tst_suite = {
 	.suite_name = "tabs testsuite",
 	.tests = {
@@ -251,6 +309,10 @@ const struct tst_suite tst_suite = {
 
 		{.name = "tab by child",
 		 .tst_fn = tab_by_child,
+		 .flags = TST_CHECK_MALLOC},
+
+		{.name = "tabs label set",
+		 .tst_fn = tabs_label_set,
 		 .flags = TST_CHECK_MALLOC},
 
 		{.name = NULL},

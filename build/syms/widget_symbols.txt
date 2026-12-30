@@ -300,6 +300,7 @@ gp_widget_tabs_active_set_rel
 gp_widget_tabs_child_get
 gp_widget_tabs_cnt
 gp_widget_tabs_label_get
+gp_widget_tabs_label_set
 gp_widget_tabs_new
 gp_widget_tabs_ops
 gp_widget_tabs_put
