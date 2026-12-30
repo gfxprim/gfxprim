@@ -56,11 +56,6 @@ static void draw_glyphs(gp_pixmap *pixmap, const gp_text_style *style,
 static int check(const gp_text_style *style, int r)
 {
 	int aa = style->font->glyph_bitmap_format == GP_FONT_BITMAP_8BPP;
-	/*
-	 * The gp_glyph_draw() advance differs from the gp_text() one when the
-	 * pixels or the characters are spaced, e.g. embolded.
-	 */
-	int by_glyph = !style->pixel_xspace && !style->char_xspace;
 	int flags = GP_ALIGN_RIGHT | GP_VALIGN_BELOW;
 	gp_size w = gp_text_width(style, GP_TEXT_LEN_BBOX, str) + 2 * r + 20;
 	gp_size h = gp_text_height(style) + 2 * r + 20;
@@ -97,7 +92,7 @@ static int check(const gp_text_style *style, int r)
 
 			if (gp_getpixel_raw(halo, x, y) != exp_halo ||
 			    gp_getpixel_raw(both, x, y) != exp_both ||
-			    (by_glyph && gp_getpixel_raw(glyphs, x, y) != exp_halo)) {
+			    gp_getpixel_raw(glyphs, x, y) != exp_halo) {
 				if (fails++ < 5) {
 					tst_msg("%s %ix%i: halo %u both %u glyphs %u expected %u %u",
 					        style->font->family_name, x, y,

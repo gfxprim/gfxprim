@@ -237,17 +237,14 @@ static void text_halo(gp_pixmap *pixmap, const gp_text_style *style,
 
 	for (pos = 0; pos < max_chars && (ch = gp_utf8_next(&str)); pos++) {
 		const gp_glyph *glyph = gp_glyph_get(style->font, ch);
-		gp_coord gx = x;
 
+		/* Without bearing the whole string moves left by the first bearing */
 		if (!bearing && !pos)
-			gx -= glyph->bearing_x * x_mul;
+			x -= glyph->bearing_x * x_mul;
 
-		draw_glyph_halo(pixmap, style, gx, y, bg, glyph);
+		draw_glyph_halo(pixmap, style, x, y, bg, glyph);
 
 		x += get_width(style, glyph->advance_x) + style->char_xspace;
-
-		if (!bearing && !pos)
-			x -= get_width(style, glyph->bearing_x);
 	}
 }
 
@@ -335,20 +332,16 @@ static void text_draw_1BPP_{{ pt.name }}(gp_pixmap *pixmap, const gp_text_style 
 	for (pos = 0; pos < max_chars && (ch = gp_utf8_next(&str)); pos++) {
 		const gp_glyph *glyph = gp_glyph_get(style->font, ch);
 
-		gp_coord gx = x;
-
+		/* Without bearing the whole string moves left by the first bearing */
 		if (!bearing && !pos)
-			gx -= glyph->bearing_x * x_mul;
+			x -= glyph->bearing_x * x_mul;
 
 		if (nomul)
-			draw_1BPP_glyph_nomul_{{ pt.name }}(pixmap, style, gx, y, fg, glyph);
+			draw_1BPP_glyph_nomul_{{ pt.name }}(pixmap, style, x, y, fg, glyph);
 		else
-			draw_1BPP_glyph_{{ pt.name }}(pixmap, style, gx, y, fg, glyph);
+			draw_1BPP_glyph_{{ pt.name }}(pixmap, style, x, y, fg, glyph);
 
 		x += get_width(style, glyph->advance_x) + style->char_xspace;
-
-		if (!bearing && !pos)
-			x -= get_width(style, glyph->bearing_x);
 	}
 }
 
@@ -432,17 +425,14 @@ static void draw_8BPP_glyph{{ bg }}_{{ pt.name }}(gp_pixmap *pixmap, const gp_te
 
 	for (pos = 0; pos < max_chars && (ch = gp_utf8_next(&str)); pos++) {
 		const gp_glyph *glyph = gp_glyph_get(style->font, ch);
-		gp_coord gx = x;
 
+		/* Without bearing the whole string moves left by the first bearing */
 		if (!bearing && !pos)
-			gx -= glyph->bearing_x * x_mul;
+			x -= glyph->bearing_x * x_mul;
 
-		draw_8BPP_glyph{{ bg }}_{{ pt.name }}(pixmap, style, gx, y, fg, bg, glyph);
+		draw_8BPP_glyph{{ bg }}_{{ pt.name }}(pixmap, style, x, y, fg, bg, glyph);
 
 		x += get_width(style, glyph->advance_x) + style->char_xspace;
-
-		if (!bearing && !pos)
-			x -= get_width(style, glyph->bearing_x);
 	}
 @ end
 @
@@ -642,5 +632,5 @@ gp_size gp_glyph_draw(gp_pixmap *pixmap, const gp_text_style *style,
 	}
 
 ret:
-	return gp_glyph_advance_x(style, glyph) + style->char_xspace - (!bearing ? bearing_x : 0);
+	return gp_glyph_advance_x(style, glyph) - bearing_x;
 }
