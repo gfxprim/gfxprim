@@ -368,6 +368,101 @@ fail:
 	return TST_FAILED;
 }
 
+static void send_tab(gp_widget *layout)
+{
+	gp_event ev = {
+		.type = GP_EV_KEY,
+		.code = GP_EV_KEY_DOWN,
+		.key = {.key = GP_KEY_TAB, .utf = '\t'},
+		.st = &events_state,
+	};
+
+	gp_widget_input_event(layout, &dummy_ctx, &ev);
+}
+
+/*
+ * G = grid[ a | b | c ], b accepts the tab key
+ */
+static int focus_accepts_tab(void)
+{
+	gp_widget *G, *a, *b, *c;
+
+	G = gp_widget_grid_new(3, 1, 0);
+	a = gp_widget_button_new("a", GP_BUTTON_LABEL);
+	b = gp_widget_button_new("b", GP_BUTTON_LABEL);
+	c = gp_widget_button_new("c", GP_BUTTON_LABEL);
+
+	if (!G || !a || !b || !c) {
+		tst_msg("Allocation failure");
+		return TST_FAILED;
+	}
+
+	gp_widget_grid_put(G, 0, 0, a);
+	gp_widget_grid_put(G, 1, 0, b);
+	gp_widget_grid_put(G, 2, 0, c);
+
+	b->accepts_tab = 1;
+
+	struct expect on_a[] = {{"a", a, 1}, {"b", b, 0}, {"c", c, 0}, {}};
+	struct expect on_b[] = {{"a", a, 0}, {"b", b, 1}, {"c", c, 0}, {}};
+	struct expect on_c[] = {{"a", a, 0}, {"b", b, 0}, {"c", c, 1}, {}};
+
+	/* Into the layout and from a widget that does not accept tab */
+	send_tab(G);
+	if (check_focused("tab into layout", on_a))
+		goto fail;
+
+	send_tab(G);
+	if (check_focused("tab from a", on_b))
+		goto fail;
+
+	/* b gets the tab and shift+tab keys */
+	send_tab(G);
+	if (check_focused("tab on b", on_b))
+		goto fail;
+
+	state_press(GP_KEY_LEFT_SHIFT);
+	send_tab(G);
+	state_release(GP_KEY_LEFT_SHIFT);
+	if (check_focused("shift+tab on b", on_b))
+		goto fail;
+
+	/* Ctrl forces the focus move */
+	state_press(GP_KEY_LEFT_CTRL);
+	send_tab(G);
+	state_release(GP_KEY_LEFT_CTRL);
+	if (check_focused("ctrl+tab on b", on_c))
+		goto fail;
+
+	/* Shift+tab from c moves into b */
+	state_press(GP_KEY_LEFT_SHIFT);
+	send_tab(G);
+	state_release(GP_KEY_LEFT_SHIFT);
+	if (check_focused("shift+tab from c", on_b))
+		goto fail;
+
+	state_press(GP_KEY_RIGHT_CTRL);
+	state_press(GP_KEY_LEFT_SHIFT);
+	send_tab(G);
+	state_release(GP_KEY_LEFT_SHIFT);
+	state_release(GP_KEY_RIGHT_CTRL);
+	if (check_focused("ctrl+shift+tab on b", on_a))
+		goto fail;
+
+	/* Without the flag tab moves the focus as before */
+	b->accepts_tab = 0;
+	send_tab(G);
+	send_tab(G);
+	if (check_focused("tab without accepts_tab", on_c))
+		goto fail;
+
+	gp_widget_free(G);
+	return TST_PASSED;
+fail:
+	gp_widget_free(G);
+	return TST_FAILED;
+}
+
 /*
  * G = grid[ T | b ], T = tabs(a)
  */
@@ -1159,6 +1254,10 @@ const struct tst_suite tst_suite = {
 
 		{.name = "focus overlay enter",
 		 .tst_fn = focus_overlay_enter,
+		 .flags = TST_CHECK_MALLOC},
+
+		{.name = "focus accepts tab",
+		 .tst_fn = focus_accepts_tab,
 		 .flags = TST_CHECK_MALLOC},
 
 		{.name = "focus disable",

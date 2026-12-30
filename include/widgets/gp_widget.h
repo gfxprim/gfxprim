@@ -152,6 +152,19 @@ struct gp_widget {
 	unsigned int disabled:1;
 
 	/**
+	 * @brief Widget accepts the tab key.
+	 *
+	 * By default tab and shift+tab move the focus to the next and the
+	 * previous widget. When this flag is set on the focused widget the
+	 * keys are passed to the widget instead, e.g. for a completion in a
+	 * text box. The focus can be still moved with ctrl+tab and
+	 * ctrl+shift+tab.
+	 *
+	 * By default this is set to 0.
+	 */
+	unsigned int accepts_tab:1;
+
+	/**
 	 * @brief A mask to enable and disable a widget events.
 	 *
 	 * This mask decides for which kind of enum #gp_widget_event_type will

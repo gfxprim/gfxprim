@@ -47,6 +47,11 @@ static inline int gp_widget_key_mod_pressed(gp_event *ev)
 #define GP_WIDGET_KEY_FOCUS_NEXT GP_KEY_TAB
 /** Keys to reverse the direction of previous key if any of these keys is pressed */
 #define GP_WIDGET_KEYS_MOD_FOCUS_PREV GP_KEY_LEFT_SHIFT, GP_KEY_RIGHT_SHIFT
+/**
+ * Keys that make the focus next key move the focus even when the focused
+ * widget accepts it, see gp_widget::accepts_tab.
+ */
+#define GP_WIDGET_KEYS_MOD_FOCUS_FORCE GP_KEY_LEFT_CTRL, GP_KEY_RIGHT_CTRL
 
 /** Modifer keys for color scheme toggle. */
 #define GP_WIDGET_KEYS_MOD_COLOR_SCHEME GP_KEY_LEFT_CTRL, GP_KEY_RIGHT_CTRL

@@ -454,6 +454,45 @@ void gp_widget_ops_render(gp_widget *self, const gp_offset *offset,
 	//gp_rect_xywh(render->buf, x, y, self->w, self->h, 0x00ff00);
 }
 
+/*
+ * Returns the focused widget at the end of the focus path, NULL if nothing is
+ * focused.
+ */
+static gp_widget *focused_widget(gp_widget *self)
+{
+	while (self && self->focused) {
+		const struct gp_widget_ops *ops = gp_widget_ops(self);
+		gp_widget *child;
+
+		if (!ops->focus_child_get)
+			return self;
+
+		child = ops->focus_child_get(self);
+		if (!child || child == self)
+			return self;
+
+		self = child;
+	}
+
+	return NULL;
+}
+
+/*
+ * The focus next key goes to the focused widget if it accepts it, unless the
+ * focus move is forced with a modifier.
+ */
+static int focus_key_accepted(gp_widget *self, gp_event *ev)
+{
+	gp_widget *focused;
+
+	if (gp_ev_any_key_pressed(ev, GP_WIDGET_KEYS_MOD_FOCUS_FORCE))
+		return 0;
+
+	focused = focused_widget(self);
+
+	return focused && focused->accepts_tab;
+}
+
 static int handle_focus(gp_widget *self, const gp_widget_render_ctx *ctx, gp_event *ev)
 {
 	switch (ev->type) {
@@ -463,6 +502,9 @@ static int handle_focus(gp_widget *self, const gp_widget_render_ctx *ctx, gp_eve
 
 		switch (ev->val) {
 		case GP_WIDGET_KEY_FOCUS_NEXT:
+			if (focus_key_accepted(self, ev))
+				return 0;
+
 			if (gp_ev_any_key_pressed(ev, GP_WIDGET_KEYS_MOD_FOCUS_PREV))
 				gp_widget_ops_render_focus(self, GP_FOCUS_PREV);
 			else
