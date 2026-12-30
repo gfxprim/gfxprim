@@ -22,11 +22,34 @@
 
 #ifdef HAVE_LIBARCHIVE
 
+/*
+ * How much of the start of an entry is kept in memory.
+ *
+ * Has to be large enough for the image headers, so that we can seek back to the
+ * start of an image after its header has been parsed. JPEG headers may include
+ * a few 64kB segments with Exif and ICC profile.
+ */
+#define ENTRY_HEAD_SIZE (256 * 1024)
+
 struct rar_priv {
 	gp_io *io;
 	struct archive *a;
+	/* Current position in the container */
 	size_t pos;
+
+	/* Number of entry headers read from the archive */
+	size_t a_pos;
+	/* Set if data of the entry a_pos - 1 can be read from the archive */
+	int entry_open;
+	/* Offset in the entry data the archive is at */
+	size_t entry_off;
+	/* Entry size, SIZE_MAX if not known */
+	size_t entry_size;
+	/* Number of bytes stored in the head buffer */
+	size_t head_len;
+
 	char buf[1024];
+	char head[ENTRY_HEAD_SIZE];
 };
 
 static ssize_t a_read(struct archive GP_UNUSED(*a),
@@ -82,6 +105,8 @@ gp_container *gp_init_rar(gp_io *io)
 	priv = GP_CONTAINER_PRIV(ret);
 
 	priv->pos = 0;
+	priv->a_pos = 0;
+	priv->entry_open = 0;
 	priv->io = io;
 	priv->a = new_archive(priv);
 
@@ -119,32 +144,85 @@ gp_container *gp_open_rar(const char *path)
 
 static int rar_reopen(struct rar_priv *priv)
 {
+	struct archive *a;
+
 	GP_DEBUG(1, "Reopening RAR archive");
 
 	if (gp_io_rewind(priv->io))
 		return errno;
 
+	a = new_archive(priv);
+	if (!a)
+		return ENOMEM;
+
 	archive_read_free(priv->a);
-	priv->a = new_archive(priv);
+
+	priv->a = a;
+	priv->a_pos = 0;
+	priv->entry_open = 0;
 
 	return 0;
 }
 
-static int rar_move_forward(struct rar_priv *priv, size_t forward)
+static int rar_next_header(struct rar_priv *priv)
 {
 	struct archive_entry *a_entry;
-	size_t i;
 
-	GP_DEBUG(1, "Moving forward %zu", forward);
+	priv->entry_open = 0;
 
-	for (i = 0; i < forward; i++) {
-		if (archive_read_next_header(priv->a, &a_entry) != ARCHIVE_OK) {
-			GP_DEBUG(1, "libarchive: %s", archive_error_string(priv->a));
-			return EIO;
-		}
+	if (archive_read_next_header(priv->a, &a_entry) != ARCHIVE_OK) {
+		GP_DEBUG(1, "libarchive: %s", archive_error_string(priv->a));
+		return EIO;
+	}
+
+	GP_DEBUG(1, "Entry %zu '%s'", priv->a_pos, archive_entry_pathname(a_entry));
+
+	priv->a_pos++;
+	priv->entry_open = 1;
+	priv->entry_off = 0;
+	priv->head_len = 0;
+
+	if (archive_entry_size_is_set(a_entry))
+		priv->entry_size = archive_entry_size(a_entry);
+	else
+		priv->entry_size = SIZE_MAX;
+
+	return 0;
+}
+
+static int rar_move_forward(struct rar_priv *priv, size_t where)
+{
+	int ret;
+
+	while (priv->a_pos < where) {
+		ret = rar_next_header(priv);
+		if (ret)
+			return ret;
 	}
 
 	return 0;
+}
+
+/*
+ * Makes sure that the entry at the current position is open.
+ *
+ * If it's already open, e.g. because only the image header was loaded, there is
+ * nothing to do.
+ */
+static int rar_open_entry(struct rar_priv *priv)
+{
+	int ret;
+
+	if (priv->entry_open && priv->a_pos == priv->pos + 1)
+		return 0;
+
+	if (priv->a_pos > priv->pos) {
+		ret = rar_reopen(priv);
+		if (ret)
+			return ret;
+	}
+
+	return rar_move_forward(priv, priv->pos + 1);
 }
 
 struct entry_io {
@@ -153,125 +231,137 @@ struct entry_io {
 	size_t pos;
 };
 
+/*
+ * Reads entry data from the archive, the start of the entry is stored into the
+ * head buffer as well.
+ */
+static ssize_t entry_read_data(struct rar_priv *priv, void *buf, size_t size)
+{
+	ssize_t ret;
+	int in_head = priv->entry_off == priv->head_len &&
+	              priv->head_len < ENTRY_HEAD_SIZE;
+
+	/* Do not read past the head so that we don't have to reopen the archive */
+	if (in_head)
+		size = GP_MIN(size, ENTRY_HEAD_SIZE - priv->head_len);
+
+	ret = archive_read_data(priv->a, buf, size);
+	if (ret < 0) {
+		GP_DEBUG(1, "libarchive read: %s", archive_error_string(priv->a));
+		/* The archive can't be used after a fatal error */
+		priv->entry_open = 0;
+		errno = EIO;
+		return -1;
+	}
+
+	if (in_head) {
+		memcpy(priv->head + priv->head_len, buf, ret);
+		priv->head_len += ret;
+	}
+
+	priv->entry_off += ret;
+
+	return ret;
+}
+
+/*
+ * Moves the archive to an offset in the current entry.
+ *
+ * Returns 0 on success, 1 if the offset is after the end of the entry and -1 on
+ * a failure.
+ */
+static int entry_move_to(struct rar_priv *priv, size_t off)
+{
+	char buf[1024];
+	ssize_t ret;
+
+	if (priv->entry_open && off == priv->entry_off)
+		return 0;
+
+	if (!priv->entry_open || off < priv->entry_off) {
+		/* Implemented only for stored entries in the older format */
+		if (priv->entry_open &&
+		    archive_seek_data(priv->a, off, SEEK_SET) == (la_int64_t)off) {
+			priv->entry_off = off;
+			return 0;
+		}
+
+		priv->entry_open = 0;
+
+		ret = rar_open_entry(priv);
+		if (ret) {
+			errno = ret;
+			return -1;
+		}
+	}
+
+	while (priv->entry_off < off) {
+		ret = entry_read_data(priv, buf, GP_MIN(sizeof(buf), off - priv->entry_off));
+		if (ret < 0)
+			return -1;
+
+		if (!ret)
+			return 1;
+	}
+
+	return 0;
+}
+
 static ssize_t entry_read(gp_io *self, void *buf, size_t size)
 {
 	struct entry_io *eio = GP_CONTAINER_OF(self, struct entry_io, io);
+	struct rar_priv *priv = eio->priv;
 	ssize_t ret;
 
-	if ((ret = archive_read_data(eio->priv->a, buf, size)) < 0)
-		GP_DEBUG(1, "libarchive read: %s", strerror(errno));
+	if (eio->pos < priv->head_len) {
+		ret = GP_MIN(size, priv->head_len - eio->pos);
+		memcpy(buf, priv->head + eio->pos, ret);
+		eio->pos += ret;
+		return ret;
+	}
 
+	ret = entry_move_to(priv, eio->pos);
+	if (ret)
+		return ret < 0 ? -1 : 0;
+
+	ret = entry_read_data(priv, buf, size);
 	if (ret > 0)
 		eio->pos += ret;
 
 	return ret;
 }
 
-static int entry_rewind(struct rar_priv *priv)
-{
-	int ret;
-
-	ret = rar_reopen(priv);
-	if (ret) {
-		errno = ret;
-		return (off_t)-1;
-	}
-
-	ret = rar_move_forward(priv, priv->pos);
-	if (ret) {
-		errno = ret;
-		return (off_t)-1;
-	}
-
-	return 0;
-}
-
-static int entry_fake_seek_forward(struct rar_priv *priv, size_t len)
-{
-	char buf[1024];
-
-	GP_DEBUG(1, "Faking seek forward %zu by read", len);
-
-	while (len) {
-		size_t size = len > sizeof(buf) ? sizeof(buf) : len;
-		ssize_t ret;
-
-		ret = archive_read_data(priv->a, buf, size);
-		if (ret < 0) {
-			errno = EIO;
-			return -1;
-		}
-
-		len -= ret;
-	}
-
-	return 0;
-}
-
-static off_t fake_entry_seek(struct entry_io *eio, off_t off, enum gp_seek_whence whence)
-{
-	size_t where = eio->pos;
-
-	GP_DEBUG(1, "Faking seek in rar5 pos=%zi off=%zi whence=%i",
-	         eio->pos, off, whence);
-
-	if (off == 0 && whence == GP_SEEK_CUR) {
-		GP_DEBUG(1, "Faking gp_io_tell() = %zi", eio->pos);
-		return eio->pos;
-	}
-
-	if (gp_seek_off(off, whence, &where, SIZE_MAX)) {
-		GP_DEBUG(1, "Attempt to seek outside of entry");
-		return (off_t)-1;
-	}
-
-	if (where < eio->pos) {
-		if (entry_rewind(eio->priv) == (off_t)-1)
-			return (off_t)-1;
-
-		eio->pos = 0;
-	}
-
-	if (entry_fake_seek_forward(eio->priv, where - eio->pos))
-		return (off_t)-1;
-
-	return where;
-}
-
+/*
+ * Only sets the position, the archive is moved once the data are needed.
+ */
 static off_t entry_seek(gp_io *self, off_t off, enum gp_seek_whence whence)
 {
 	struct entry_io *eio = GP_CONTAINER_OF(self, struct entry_io, io);
-	off_t ret;
 
-	if ((ret = archive_seek_data(eio->priv->a, off, whence)) < 0) {
-		switch (ret) {
-		case ARCHIVE_FATAL:
-			errno = ENOSYS;
-		break;
-		case ARCHIVE_FAILED:
-			errno = EINVAL;
-		break;
-		}
-
-		if (archive_format(eio->priv->a) == ARCHIVE_FORMAT_RAR_V5)
-			return fake_entry_seek(eio, off, whence);
-
-		GP_DEBUG(1, "libarchive seek: %s", strerror(errno));
+	if (whence == GP_SEEK_END && eio->priv->entry_size == SIZE_MAX) {
+		GP_DEBUG(1, "Entry size not known");
+		errno = ENOSYS;
 		return (off_t)-1;
 	}
 
-	return ret;
+	if (gp_seek_off(off, whence, &eio->pos, eio->priv->entry_size)) {
+		GP_DEBUG(1, "Attempt to seek outside of entry");
+		errno = EINVAL;
+		return (off_t)-1;
+	}
+
+	return eio->pos;
 }
 
-static int load_next(gp_container *self, gp_pixmap **img,
-                     gp_image_info *image_info, gp_progress_cb *callback)
+static int load_cur(gp_container *self, gp_pixmap **img,
+                    gp_image_info *image_info, gp_progress_cb *callback)
 {
 	struct rar_priv *priv = GP_CONTAINER_PRIV(self);
-	struct archive_entry *a_entry;
+	int ret;
 
-	if (archive_read_next_header(priv->a, &a_entry) != ARCHIVE_OK) {
-		GP_DEBUG(1, "libarchive: %s", archive_error_string(priv->a));
-		errno = EIO;
+	ret = rar_open_entry(priv);
+	if (ret) {
+		errno = ret;
 		return 1;
 	}
 
@@ -283,31 +373,19 @@ static int load_next(gp_container *self, gp_pixmap **img,
 		.priv = priv,
 	};
 
-	GP_DEBUG(1, "Loading image '%s'", archive_entry_pathname(a_entry));
-
-	priv->pos++;
-	self->cur_img = priv->pos;
-
 	return gp_read_image_ex(&eio.io, img, image_info, callback);
 }
 
+/*
+ * If the position is before the entry the archive is at the archive is reopened
+ * only if the entry data are needed.
+ */
 static int rar_seek_to(gp_container *self, size_t where)
 {
 	struct rar_priv *priv = GP_CONTAINER_PRIV(self);
-	size_t forward;
 	int ret;
 
-	if (where < priv->pos) {
-		ret = rar_reopen(priv);
-		if (ret)
-			return ret;
-
-		forward = where;
-	} else {
-		forward = where - priv->pos;
-	}
-
-	ret = rar_move_forward(priv, forward);
+	ret = rar_move_forward(priv, where);
 	if (ret)
 		return ret;
 
@@ -344,24 +422,18 @@ static int rar_seek(gp_container *self, ssize_t offset,
 	}
 }
 
-static int rar_load_ex(gp_container *self, gp_pixmap **img,
-                       gp_image_info *image_info, gp_progress_cb *callback)
-{
-	if (load_next(self, img, image_info, callback))
-		return 1;
-
-	rar_seek(self, -1, GP_SEEK_CUR);
-
-	return 0;
-}
-
 static gp_pixmap *rar_load_next(gp_container *self, gp_progress_cb *callback)
 {
-        gp_pixmap *img = NULL;
+	struct rar_priv *priv = GP_CONTAINER_PRIV(self);
+	gp_pixmap *img = NULL;
 
-        load_next(self, &img, NULL, callback);
+	load_cur(self, &img, NULL, callback);
 
-        return img;
+	/* Do not move after the last entry */
+	if (priv->a_pos > priv->pos)
+		self->cur_img = ++priv->pos;
+
+	return img;
 }
 
 static void rar_close(gp_container *self)
@@ -400,7 +472,7 @@ int gp_match_rar(const void *buf)
 const gp_container_ops gp_rar_ops = {
 #ifdef HAVE_LIBARCHIVE
 	.load_next = rar_load_next,
-	.load_ex = rar_load_ex,
+	.load_ex = load_cur,
 	.close = rar_close,
 	.seek = rar_seek,
 #endif /* HAVE_LIBARCHIVE */

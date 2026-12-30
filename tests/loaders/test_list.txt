@@ -13,6 +13,7 @@ heic
 svg
 tvg
 zip
+rar
 zlib
 io
 loader
