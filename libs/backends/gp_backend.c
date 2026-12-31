@@ -425,5 +425,9 @@ void gp_backend_exit(gp_backend *self)
 
 	gp_backend_input_destroy(self);
 
+	gp_poll fds = self->fds;
+
 	self->exit(self);
+
+	gp_poll_clear(&fds);
 }

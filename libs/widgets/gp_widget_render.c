@@ -911,7 +911,6 @@ void gp_widgets_quit(void)
 	gp_font_face_free(render_font_big_bold);
 	gp_font_face_free(render_font_mono_big);
 	gp_font_face_free(render_font_mono_big_bold);
-	gp_poll_clear(&backend->fds);
 }
 
 void gp_widgets_exit(int exit_value)
