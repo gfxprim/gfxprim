@@ -14,10 +14,6 @@
 #include <gfx/gp_gfx.h>
 #include <text/gp_text.h>
 
-void gp_text_fit(gp_pixmap *pix, const gp_text_style *style,
-                gp_coord x, gp_coord y, gp_size w, int align,
-		gp_pixel fg_color, gp_pixel bg_color, const char *str);
-
 void gp_fill_rrect_xywh(gp_pixmap *pix, gp_coord x, gp_coord y, gp_size w, gp_size h,
                         gp_pixel bg_color, gp_pixel fg_color, gp_pixel fr_color);
 

@@ -385,6 +385,7 @@ gp_text_decor_pos
 gp_text_decor_thickness
 gp_text_descent
 gp_text_ext
+gp_text_fit
 gp_text_fit_width
 gp_text_height
 gp_text_line_gap

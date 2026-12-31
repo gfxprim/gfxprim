@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.1-or-later
 
-#ifndef TESTS_WIDGETS_BEARING_FONT_H
-#define TESTS_WIDGETS_BEARING_FONT_H
+#ifndef BEARING_FONT_H
+#define BEARING_FONT_H
 
 #include <text/gp_font.h>
 #include <text/gp_text_style.h>
@@ -51,4 +51,4 @@ static gp_text_style bearing_font = {
 	.pixel_ymul = 1,
 };
 
-#endif /* TESTS_WIDGETS_BEARING_FONT_H */
+#endif /* BEARING_FONT_H */

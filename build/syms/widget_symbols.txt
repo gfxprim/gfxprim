@@ -52,7 +52,6 @@ gp_str_file_size
 gp_str_time_diff
 gp_string_arr_copy
 gp_string_arr_size
-gp_text_fit
 gp_widget_activity_new
 gp_widget_activity_ops
 gp_widget_activity_start
