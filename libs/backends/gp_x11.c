@@ -615,9 +615,9 @@ static void window_close(gp_backend *self)
 	else
 		destroy_ximage(self);
 
-	x11_win_close(win);
-
 	XUnlockDisplay(win->dpy);
+
+	x11_win_close(win);
 }
 
 static void x11_exit(gp_backend *self)
