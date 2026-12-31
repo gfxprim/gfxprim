@@ -35,11 +35,11 @@ struct win {
 	int new_w;
 	int new_h;
 
-	int resized:1;
-	int fullscreen:1;
-	int rendering:1;
-	int new_rendering:1;
-	int focused:1;
+	unsigned int resized:1;
+	unsigned int fullscreen:1;
+	unsigned int rendering:1;
+	unsigned int new_rendering:1;
+	unsigned int focused:1;
 };
 
 #include "gp_xcb_con.h"
