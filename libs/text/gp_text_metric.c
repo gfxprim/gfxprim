@@ -13,11 +13,6 @@
 
 extern gp_text_style gp_default_style;
 
-static unsigned int multiply_width(const gp_text_style *style, unsigned int w)
-{
-	return w * style->pixel_xmul + (w - 1) * style->pixel_xspace;
-}
-
 /*
  * A position w font pixels from the pen: each font pixel starts
  * pixel_xmul + pixel_xspace after the previous one, which is how the
@@ -32,7 +27,7 @@ static gp_size glyph_advance_x(const gp_text_style *style, uint32_t ch)
 {
 	const gp_glyph *glyph = gp_glyph_get(style->font, ch);
 
-	return multiply_width(style, glyph->advance_x);
+	return gp_text_style_width(style, glyph->advance_x);
 }
 
 gp_size gp_glyph_advance_x(const gp_text_style *style, uint32_t ch)
@@ -44,7 +39,7 @@ gp_ssize gp_glyph_bearing_x(const gp_text_style *style, uint32_t ch)
 {
 	const gp_glyph *glyph = gp_glyph_get(style->font, ch);
 
-	return multiply_width(style, glyph->bearing_x);
+	return gp_text_style_width(style, glyph->bearing_x);
 }
 
 /*
@@ -71,8 +66,8 @@ static unsigned int glyph_width(const gp_text_style *style, uint32_t ch)
 
 	const gp_glyph *glyph = gp_glyph_get(style->font, ch);
 
-	advance = multiply_width(style, glyph->advance_x - glyph->bearing_x);
-	size    = multiply_width(style, glyph->width);
+	advance = gp_text_style_width(style, glyph->advance_x - glyph->bearing_x);
+	size    = gp_text_style_width(style, glyph->width);
 
 	return (size > advance) ? size : advance;
 }
@@ -93,8 +88,8 @@ static unsigned int last_glyph_width(const gp_text_style *style, uint32_t ch)
 
 	const gp_glyph *glyph = gp_glyph_get(style->font, ch);
 
-	advance = multiply_width(style, glyph->advance_x);
-	size = multiply_width(style, glyph->width + glyph->bearing_x);
+	advance = gp_text_style_width(style, glyph->advance_x);
+	size = gp_text_style_width(style, glyph->width + glyph->bearing_x);
 
 	return (size > advance) ? size : advance;
 }
@@ -110,7 +105,7 @@ static unsigned int first_glyph_width(const gp_text_style *style, uint32_t ch)
 {
 	const gp_glyph *glyph = gp_glyph_get(style->font, ch);
 
-	return multiply_width(style, glyph->advance_x - glyph->bearing_x);
+	return gp_text_style_width(style, glyph->advance_x - glyph->bearing_x);
 }
 
 static const gp_text_style *assert_style(const gp_text_style *style)
@@ -186,7 +181,7 @@ gp_size gp_text_max_width(const gp_text_style *style, unsigned int len)
 	if (len == 0)
 		return 0;
 
-	return multiply_width(style, len * style->font->max_glyph_advance) +
+	return gp_text_style_width(style, len * style->font->max_glyph_advance) +
 	       (len - 1) * style->char_xspace;
 }
 
@@ -197,7 +192,7 @@ gp_size gp_text_avg_width(const gp_text_style *style, unsigned int len)
 	if (len == 0)
 		return 0;
 
-	return multiply_width(style, len * gp_font_avg_advance_x(style->font)) +
+	return gp_text_style_width(style, len * gp_font_avg_advance_x(style->font)) +
 	       (len - 1) * style->char_xspace;
 }
 
@@ -402,7 +397,7 @@ gp_utf8_pos gp_text_wrap(const gp_text_style *style, const char **str,
 
 		if (ch != ' ' && !gp_utf_break_mandatory(ch)) {
 			gp_coord right = pen + multiply_pos(style, glyph->bearing_x) +
-			                 multiply_width(style, glyph->width);
+			                 gp_text_style_width(style, glyph->width);
 
 			if (right - first_bearing > (gp_coord)width) {
 				if (brk) {
@@ -419,7 +414,7 @@ gp_utf8_pos gp_text_wrap(const gp_text_style *style, const char **str,
 			len = pos;
 		}
 
-		pen += multiply_width(style, glyph->advance_x) + style->char_xspace;
+		pen += gp_text_style_width(style, glyph->advance_x) + style->char_xspace;
 	}
 }
 

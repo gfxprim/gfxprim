@@ -35,6 +35,26 @@ enum gp_text_len_type {
 };
 
 /**
+ * @brief Returns a width of font pixels as rendered.
+ *
+ * Each font pixel is pixel_xmul wide and there is pixel_xspace between them,
+ * i.e. one less space than pixels. Zero pixels, e.g. an advance of a combining
+ * mark, have zero width.
+ *
+ * @param style A text style + font formatting.
+ * @param width A width in font pixels.
+ *
+ * @return Width in pixels.
+ */
+static inline gp_size gp_text_style_width(const gp_text_style *style, gp_size width)
+{
+	if (!width)
+		return 0;
+
+	return width * style->pixel_xmul + (width - 1) * style->pixel_xspace;
+}
+
+/**
  * @brief Returns a letter advance in horizontal direction.
  *
  * @param style A text style + font formatting

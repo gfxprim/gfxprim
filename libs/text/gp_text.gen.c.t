@@ -19,14 +19,10 @@
 
 #include <text/gp_text_style.h>
 #include <text/gp_font.h>
+#include <text/gp_text_metric.h>
 #include <text/gp_text.h>
 
 #define WIDTH_TO_1BPP_BPP(width) ((width)/8 + ((width)%8 != 0))
-
-static int get_width(const gp_text_style *style, int width)
-{
-	return width * style->pixel_xmul + (width - 1) * style->pixel_xspace;
-}
 
 static uint16_t bit_lookup[] = {
 	0x80, 0x40, 0x20, 0x10, 0x08, 0x04, 0x02, 0x01,
@@ -244,7 +240,7 @@ static void text_halo(gp_pixmap *pixmap, const gp_text_style *style,
 
 		draw_glyph_halo(pixmap, style, x, y, bg, glyph);
 
-		x += get_width(style, glyph->advance_x) + style->char_xspace;
+		x += gp_text_style_width(style, glyph->advance_x) + style->char_xspace;
 	}
 }
 
@@ -341,7 +337,7 @@ static void text_draw_1BPP_{{ pt.name }}(gp_pixmap *pixmap, const gp_text_style 
 		else
 			draw_1BPP_glyph_{{ pt.name }}(pixmap, style, x, y, fg, glyph);
 
-		x += get_width(style, glyph->advance_x) + style->char_xspace;
+		x += gp_text_style_width(style, glyph->advance_x) + style->char_xspace;
 	}
 }
 
@@ -432,7 +428,7 @@ static void draw_8BPP_glyph{{ bg }}_{{ pt.name }}(gp_pixmap *pixmap, const gp_te
 
 		draw_8BPP_glyph{{ bg }}_{{ pt.name }}(pixmap, style, x, y, fg, bg, glyph);
 
-		x += get_width(style, glyph->advance_x) + style->char_xspace;
+		x += gp_text_style_width(style, glyph->advance_x) + style->char_xspace;
 	}
 @ end
 @
