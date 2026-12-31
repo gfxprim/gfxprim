@@ -1234,6 +1234,7 @@ static void render_node(struct render_ctx *ctx, struct svg_node *node,
 	case SVG_NODE_SYMBOL:
 	case SVG_NODE_MASK:
 	case SVG_NODE_CLIP:
+	case SVG_NODE_FILTER:
 	case SVG_NODE_LGRAD:
 	case SVG_NODE_RGRAD:
 	case SVG_NODE_STOP:
@@ -1241,6 +1242,10 @@ static void render_node(struct render_ctx *ctx, struct svg_node *node,
 	default:
 	break;
 	}
+
+	/* Shadows are not drawn */
+	if (node->flags & SVG_F_SHADOW)
+		return;
 
 	st = *parent;
 	compute_style(&st, node);

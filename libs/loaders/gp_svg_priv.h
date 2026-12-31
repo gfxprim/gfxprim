@@ -224,6 +224,7 @@ enum svg_node_type {
 	SVG_NODE_SYMBOL,
 	SVG_NODE_MASK,
 	SVG_NODE_CLIP,
+	SVG_NODE_FILTER,
 	/* Shapes */
 	SVG_NODE_PATH,
 	SVG_NODE_RECT,
@@ -290,6 +291,8 @@ enum svg_node_flags {
 	SVG_F_MASK_DONE = (1<<5),
 	/* The clipPathUnits of a <clipPath> is objectBoundingBox */
 	SVG_F_CLIP_BBOX = (1<<6),
+	/* A <filter> that draws only a shadow, or an element that has one */
+	SVG_F_SHADOW = (1<<7),
 };
 
 /*
@@ -314,6 +317,8 @@ struct svg_node_src {
 	const char *mask_id;
 	/* The id from the clip-path attribute url(#id) */
 	const char *clip_id;
+	/* The id from the filter attribute url(#id) */
+	const char *filter_id;
 };
 
 struct svg_node {

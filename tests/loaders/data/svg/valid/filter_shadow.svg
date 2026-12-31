@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="8">
+<defs>
+<filter id="inner">
+<feGaussianBlur in="SourceAlpha" result="blur" stdDeviation="1"/>
+<feOffset dx="1" in="blur" result="off"/>
+<feComposite in="off" in2="SourceAlpha" k2="-1" k3="1" operator="arithmetic" result="in"/>
+<feColorMatrix in="in" result="a" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .1 0"/>
+<feMerge><feMergeNode in="a"/><feMergeNode/></feMerge>
+</filter>
+<filter id="drop">
+<feOffset dy="1" in="SourceAlpha" result="off"/>
+<feMerge><feMergeNode in="off"/><feMergeNode in="SourceGraphic"/></feMerge>
+</filter>
+<filter id="blur"><feGaussianBlur stdDeviation="1"/></filter>
+<filter id="flood">
+<feGaussianBlur in="SourceAlpha" stdDeviation="1"/>
+<feFlood flood-color="#f00"/>
+</filter>
+<filter id="matrix"><feColorMatrix in="SourceAlpha" values="0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0"/></filter>
+<path id="p" d="M0 0H8V8H0Z"/>
+</defs>
+<use href="#p" fill="#ff0000"/>
+<use href="#p" fill="#000" filter="url(#inner)"/>
+<g filter="url(#late)"><rect x="8" width="8" height="8" fill="#0000ff"/></g>
+<rect x="16" width="8" height="8" fill="#ff0000" filter="url(#drop)"/>
+<rect x="24" width="8" height="8" fill="#ff0000" filter="url(#blur)"/>
+<rect x="32" width="8" height="8" fill="#ff0000" filter="url(#flood)"/>
+<rect x="40" width="8" height="8" fill="#ff0000" filter="url(#matrix)"/>
+<rect x="48" width="8" height="8" fill="#ff0000" filter="url(#missing)"/>
+<rect x="56" width="8" height="8" fill="#ff0000" filter="url(#p)"/>
+<filter id="late"><feGaussianBlur in="SourceAlpha" stdDeviation="1"/></filter>
+</svg>

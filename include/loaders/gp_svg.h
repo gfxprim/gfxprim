@@ -26,6 +26,7 @@
  * What is not implemented:
  *  - masks
  *  - filters and the use element.
+ *    An element with a filter that draws only its shadow is not painted.
  *  - a clip path is approximated by its bounding box
  *  - gradient is approximated by a single color
  *  - rendering is not anti-aliased.

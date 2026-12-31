@@ -1792,6 +1792,26 @@ static int test_mask(const char *path)
 	return CHECK_PIXELS(path, exp);
 }
 
+static int test_filter_shadow(const char *path)
+{
+	static const struct exp_px exp[] = {
+		/* A shadow on top of the shape */
+		{4, 4, C_RED},
+		/* A group turned into a shadow by a filter defined later */
+		{12, 4, C_NONE},
+		/* The filters that draw the shape, or something else, too */
+		{20, 4, C_RED},
+		{28, 4, C_RED},
+		{36, 4, C_RED},
+		{44, 4, C_RED},
+		/* No such filter and not a filter */
+		{52, 4, C_RED},
+		{60, 4, C_RED},
+	};
+
+	return CHECK_PIXELS(path, exp);
+}
+
 static int test_clip(const char *path)
 {
 	static const struct exp_px exp[] = {
@@ -2103,6 +2123,12 @@ const struct tst_suite tst_suite = {
 		 .tst_fn = test_mask,
 		 .res_path = "data/svg/valid/mask.svg",
 		 .data = "mask.svg",
+		 .flags = TST_TMPDIR | TST_CHECK_MALLOC},
+
+		{.name = "svg Filter that draws only a shadow",
+		 .tst_fn = test_filter_shadow,
+		 .res_path = "data/svg/valid/filter_shadow.svg",
+		 .data = "filter_shadow.svg",
 		 .flags = TST_TMPDIR | TST_CHECK_MALLOC},
 
 		{.name = "svg Clip path",

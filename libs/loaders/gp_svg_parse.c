@@ -13,6 +13,8 @@
  * The <clipPath>, <mask>, <marker> and <pattern> are kept as non-rendering
  * containers, i.e. what they contain can be referenced by a <use> but they
  * are not painted.
+ *
+ * A <filter> is not applied, all that is kept is if it draws only a shadow.
  */
 
 #include <stdlib.h>
@@ -65,6 +67,7 @@ enum elem_id {
 	E_CLIPPATH,
 	E_DEFS,
 	E_ELLIPSE,
+	E_FILTER,
 	E_G,
 	E_LINE,
 	E_LINEARGRADIENT,
@@ -92,6 +95,7 @@ static const char *const elem_names[] = {
 	[E_CLIPPATH] = "clipPath",
 	[E_DEFS] = "defs",
 	[E_ELLIPSE] = "ellipse",
+	[E_FILTER] = "filter",
 	[E_G] = "g",
 	[E_LINE] = "line",
 	[E_LINEARGRADIENT] = "linearGradient",
@@ -120,6 +124,7 @@ static const uint8_t elem_types[] = {
 	[E_CLIPPATH] = SVG_NODE_CLIP,
 	[E_DEFS] = SVG_NODE_DEFS,
 	[E_ELLIPSE] = SVG_NODE_ELLIPSE,
+	[E_FILTER] = SVG_NODE_FILTER,
 	[E_G] = SVG_NODE_G,
 	[E_LINE] = SVG_NODE_LINE,
 	[E_LINEARGRADIENT] = SVG_NODE_LGRAD,
@@ -418,8 +423,10 @@ static void parse_attrs(struct parser *p, struct svg_node *node, gp_xml_val *val
 		} else if (name_is(name, "clip-path")) {
 			node->src->clip_id = url_attr(p, v);
 		} else if (name_is(name, "filter")) {
-			if (!strncmp(v, "url(", 4))
+			if (!strncmp(v, "url(", 4)) {
 				node->flags |= SVG_F_FILTER;
+				node->src->filter_id = url_attr(p, v);
+			}
 		} else if (!geometry_attr(node, pb, elem, name, v)) {
 			svg_style_set(&p->pool, &node->style, name, v);
 		}
@@ -525,6 +532,59 @@ static void parse_style(struct parser *p, gp_xml_val *val)
 	}
 }
 
+/* What was found in a filter, see parse_filter() */
+struct filter_scan {
+	/* The shape is blurred or moved */
+	int shadow;
+	/* Uses the shape without its paint */
+	int alpha;
+	/* Draws the shape as it is, or in a color */
+	int other;
+};
+
+static void scan_filter(struct parser *p, struct filter_scan *scan, gp_xml_val *val)
+{
+	GP_XML_CHILD_FOREACH(p->xml, val) {
+		const char *name;
+
+		if (val->type != GP_XML_ELEM)
+			continue;
+
+		name = elem_name(val->id);
+
+		if (!strcmp(name, "feGaussianBlur") || !strcmp(name, "feOffset"))
+			scan->shadow = 1;
+		else if (!strcmp(name, "feFlood"))
+			scan->other = 1;
+
+		GP_XML_ATTR_FOREACH(p->xml, val) {
+			if (!strcmp(val->val_str, "SourceAlpha"))
+				scan->alpha = 1;
+			else if (!strcmp(val->val_str, "SourceGraphic"))
+				scan->other = 1;
+		}
+
+		scan_filter(p, scan, val);
+	}
+}
+
+/*
+ * Filters are not applied, an element that has one is painted as it is.
+ *
+ * That is wrong for a shadow, or a shade along the inner edge, which is drawn
+ * as a copy of the shape filled with black and a filter that blurs or moves
+ * its SourceAlpha. The copy may well be on top of the shape.
+ */
+static void parse_filter(struct parser *p, struct svg_node *node, gp_xml_val *val)
+{
+	struct filter_scan scan = {};
+
+	scan_filter(p, &scan, val);
+
+	if (scan.shadow && scan.alpha && !scan.other)
+		node->flags |= SVG_F_SHADOW;
+}
+
 static void parse_children(struct parser *p, struct svg_node *parent, gp_xml_val *val);
 
 static struct svg_node *parse_elem(struct parser *p, struct svg_node *parent,
@@ -569,6 +629,9 @@ static struct svg_node *parse_elem(struct parser *p, struct svg_node *parent,
 	break;
 	case SVG_NODE_TEXT:
 		parse_text(p, node, val);
+	break;
+	case SVG_NODE_FILTER:
+		parse_filter(p, node, val);
 	break;
 	default:
 	break;
@@ -634,6 +697,13 @@ static void resolve_refs(struct parser *p, struct svg_node *node)
 			node->clip = gp_htable_get(p->ids, node->src->clip_id);
 			if (node->clip && node->clip->type != SVG_NODE_CLIP)
 				node->clip = NULL;
+		}
+
+		if (node->src->filter_id) {
+			struct svg_node *filter = gp_htable_get(p->ids, node->src->filter_id);
+
+			if (filter && filter->type == SVG_NODE_FILTER)
+				node->flags |= filter->flags & SVG_F_SHADOW;
 		}
 
 		resolve_paint(p, &node->style.fill);
