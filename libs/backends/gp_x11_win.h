@@ -38,15 +38,15 @@ struct x11_win {
 	struct x11_win *next;
 
 	/* Set if resize was requested */
-	int resized_flag:1;
-	int shm_flag:1;
-	int fullscreen_flag:1;
+	unsigned int resized_flag:1;
+	unsigned int shm_flag:1;
+	unsigned int fullscreen_flag:1;
 	/* Set if window is focused */
-	int focused:1;
+	unsigned int focused:1;
 	/* Set if window is visible */
-	int rendering:1;
+	unsigned int rendering:1;
 	/* New status after all events were processed */
-	int new_rendering:1;
+	unsigned int new_rendering:1;
 
 	/* poll fd structure */
 	gp_fd fd;
