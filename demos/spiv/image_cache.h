@@ -31,17 +31,21 @@ struct image_cache *image_cache_create(unsigned int max_size_kbytes);
  * it has lesser chance of being freed.
  */
 int image_cache_get(struct image_cache *self, gp_pixmap **img,
-		    gp_storage **meta_data, int elevate,
-                    const char *key);
+		    gp_storage **meta_data, gp_size *orig_w, gp_size *orig_h,
+		    int elevate, const char *key);
 
 gp_pixmap *image_cache_get2(struct image_cache *self, int elevate,
                              const char *fmt, ...)
                              __attribute__ ((format (printf, 3, 4)));
 /*
  * Puts an image into a cache.
+ *
+ * The orig_w and orig_h is the size of the original image, the pixmap may be
+ * smaller. If there already is an image with the same key it's freed.
  */
 int image_cache_put(struct image_cache *self, gp_pixmap *img,
-                    gp_storage *meta_data, const char *key);
+                    gp_storage *meta_data, gp_size orig_w, gp_size orig_h,
+                    const char *key);
 
 int image_cache_put2(struct image_cache *self, gp_pixmap *img,
                      gp_storage *meta_data, const char *fmt, ...)

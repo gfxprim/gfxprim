@@ -23,13 +23,22 @@
 int image_loader_init(const char *args[], unsigned int cache_max_bytes);
 
 /*
- * Fills pointer to current image.
+ * Loads the current image header, i.e. the image size and meta data.
  *
- * Returns zero or, in case of failure, errno.
+ * Returns zero or, in case of failure, non-zero and errno is set.
+ */
+int image_loader_get_size(gp_progress_cb *callback, gp_size *w, gp_size *h);
+
+/*
+ * Returns the current image to be resized to w x h, the pixmap may be smaller
+ * than the original image. Call image_loader_get_size() first.
+ *
+ * Returns NULL in case of failure and errno is set.
  *
  * Note that the callback may not be called when the image is cached.
  */
-gp_pixmap *image_loader_get_image(gp_progress_cb *callback, int elevate);
+gp_pixmap *image_loader_get_image(gp_progress_cb *callback, int elevate,
+                                  gp_size w, gp_size h);
 
 /*
  * Retruns current image meta data or NULL there are none.

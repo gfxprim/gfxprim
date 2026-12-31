@@ -16,9 +16,12 @@
 
 static struct image_cache *img_cache;
 static struct image_list *img_list;
-static gp_pixmap *cur_img;
-static gp_storage *cur_meta_data;
 static gp_container *cur_cont;
+
+/* Current image header, set only until the image is loaded and cached. */
+static gp_size cur_w;
+static gp_size cur_h;
+static gp_storage *cur_meta_data;
 
 int image_loader_init(const char *args[], unsigned int cache_max_bytes)
 {
@@ -39,68 +42,101 @@ int image_loader_init(const char *args[], unsigned int cache_max_bytes)
 	return 0;
 }
 
-gp_pixmap *image_loader_get_image(gp_progress_cb *callback, int elevate)
+static int load_cur(gp_pixmap **img, gp_image_info *info, gp_progress_cb *callback)
 {
-	struct cpu_timer timer;
-	const char *path;
-	gp_pixmap *img = NULL;
-	int err, ret;
-	gp_image_info image_info = {};
+	if (cur_cont)
+		return gp_container_load_ex(cur_cont, img, info, callback);
 
-	if (cur_img)
-		return cur_img;
+	return gp_load_image_ex(image_list_img_path(img_list), img, info, callback);
+}
 
-	if (cur_cont) {
-		cpu_timer_start(&timer, "Loading");
+static void drop_cur_header(void)
+{
+	gp_storage_destroy(cur_meta_data);
+	cur_meta_data = NULL;
+	cur_w = 0;
+	cur_h = 0;
+}
 
-		cur_meta_data = gp_storage_create();
-		image_info.meta_data = cur_meta_data;
+static int load_header(gp_progress_cb *callback)
+{
+	gp_image_info info = {.meta_data = gp_storage_create()};
 
-		gp_container_load_ex(cur_cont, &cur_img, &image_info, callback);
-		cpu_timer_stop(&timer);
-		return cur_img;
+	errno = EINVAL;
+
+	if (load_cur(NULL, &info, callback) || !info.w || !info.h) {
+		gp_storage_destroy(info.meta_data);
+		return 1;
 	}
 
-	path = image_list_img_path(img_list);
+	cur_meta_data = info.meta_data;
+	cur_w = info.w;
+	cur_h = info.h;
 
-	if (!image_cache_get(img_cache, &cur_img, &cur_meta_data, elevate, path))
-		return cur_img;
+	return 0;
+}
+
+int image_loader_get_size(gp_progress_cb *callback, gp_size *w, gp_size *h)
+{
+	int err;
+
+	if (!image_cache_get(img_cache, NULL, NULL, w, h, 0, image_loader_img_path()))
+		return 0;
+
+	if (!cur_w && load_header(callback)) {
+		if (cur_cont)
+			return 1;
+
+		err = errno;
+
+		/* Try containers */
+		cur_cont = gp_container_open(image_list_img_path(img_list));
+
+		if (!cur_cont || load_header(callback)) {
+			if (cur_cont)
+				gp_container_close(cur_cont);
+			cur_cont = NULL;
+			errno = err;
+			return 1;
+		}
+	}
+
+	*w = cur_w;
+	*h = cur_h;
+
+	return 0;
+}
+
+gp_pixmap *image_loader_get_image(gp_progress_cb *callback, int elevate,
+                                  gp_size w, gp_size h)
+{
+	gp_image_info info = {.hint_w = w, .hint_h = h};
+	const char *path = image_loader_img_path();
+	gp_size orig_w, orig_h;
+	struct cpu_timer timer;
+	gp_pixmap *img;
+
+	if (!image_cache_get(img_cache, &img, NULL, &orig_w, &orig_h, elevate, path)) {
+		if (img->w >= w && img->h >= h)
+			return img;
+
+		/* There is nothing bigger to load */
+		if (img->w == orig_w && img->h == orig_h)
+			return img;
+	}
 
 	cpu_timer_start(&timer, "Loading");
 
-	cur_meta_data = gp_storage_create();
-	image_info.meta_data = cur_meta_data;
+	info.meta_data = gp_storage_create();
 
-	ret = gp_load_image_ex(path, &img, &image_info, callback);
-
-	if (ret) {
-		err = errno;
-
-		/*
-		 * Try containers, ZIP for now, more to come
-		 *
-		 * TODO: How to cache container content?
-		 */
-		cur_cont = gp_container_open(path);
-
-		if (cur_cont) {
-			gp_container_load_ex(cur_cont, &img, &image_info, callback);
-
-			if (img) {
-				cur_img = img;
-				cpu_timer_stop(&timer);
-				return img;
-			}
-
-			gp_container_close(cur_cont);
-			cur_cont = NULL;
-		}
-
-		errno = err;
+	if (load_cur(&img, &info, callback)) {
+		gp_storage_destroy(info.meta_data);
 		return NULL;
 	}
 
-	image_cache_put(img_cache, img, cur_meta_data, path);
+	/* Replaces the smaller image, if there was any */
+	image_cache_put(img_cache, img, info.meta_data, info.w, info.h, path);
+	drop_cur_header();
 
 	cpu_timer_stop(&timer);
 
@@ -109,7 +145,12 @@ gp_pixmap *image_loader_get_image(gp_progress_cb *callback, int elevate)
 
 gp_storage *image_loader_get_meta_data(void)
 {
-	return cur_meta_data;
+	gp_storage *meta_data = cur_meta_data;
+
+	image_cache_get(img_cache, NULL, &meta_data, NULL, NULL, 0,
+	                image_loader_img_path());
+
+	return meta_data;
 }
 
 const char *image_loader_img_path(void)
@@ -131,27 +172,9 @@ const char *image_loader_img_name(void)
 	return image_list_img_path(img_list);
 }
 
-static void drop_cur_img(void)
-{
-	const char *path;
-
-	path = image_list_img_path(img_list);
-
-	/*
-	 * Currently loaded image is too big to be cached -> free it.
-	 */
-	if (image_cache_get(img_cache, NULL, NULL, 0, path)) {
-		gp_pixmap_free(cur_img);
-		gp_storage_destroy(cur_meta_data);
-	}
-
-	cur_img = NULL;
-	cur_meta_data = NULL;
-}
-
 void image_loader_seek(enum img_seek_offset offset, int whence)
 {
-	drop_cur_img();
+	drop_cur_header();
 
 	if (cur_cont) {
 		switch (offset) {
@@ -230,14 +253,14 @@ unsigned int image_loader_dir_pos(void)
 
 void image_loader_drop_cache(void)
 {
-	drop_cur_img();
+	drop_cur_header();
 	image_cache_drop(img_cache);
 }
 
 void image_loader_destroy(void)
 {
 	GP_DEBUG(1, "Destroying loader");
-	drop_cur_img();
+	drop_cur_header();
 	GP_DEBUG(1, "Destroying cache");
 	image_cache_destroy(img_cache);
 	GP_DEBUG(1, "Destroying image list");

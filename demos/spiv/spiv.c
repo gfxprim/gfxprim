@@ -109,8 +109,6 @@ static int image_loader_callback(gp_progress_cb *self)
 	return 0;
 }
 
-static gp_pixmap *load_image(int elevate);
-
 static const char *img_name(const char *img_path)
 {
 	int i, len = strlen(img_path);
@@ -132,16 +130,8 @@ static void set_caption(const char *path, float rat)
 	gp_backend_set_caption(backend, buf);
 }
 
-static gp_pixmap *load_image(int elevate)
+static void show_load_error(void)
 {
-	gp_pixmap *img;
-	gp_progress_cb callback = {.callback = image_loader_callback,
-	                                .priv = "Loading image"};
-
-	img = image_loader_get_image(&callback, elevate);
-	if (img)
-		return img;
-
 	gp_pixmap *pixmap = backend->pixmap;
 	gp_size w = gp_backend_w(backend);
 	gp_size h = gp_backend_h(backend);
@@ -154,8 +144,19 @@ static gp_pixmap *load_image(int elevate)
 	         GP_ALIGN_CENTER|GP_VALIGN_CENTER, white_pixel, black_pixel,
 	         "Failed to load image :( (%s)", strerror(errno));
 	gp_backend_flip(backend);
+}
 
-	return NULL;
+static gp_pixmap *load_image(int elevate, gp_size w, gp_size h)
+{
+	gp_pixmap *img;
+	gp_progress_cb callback = {.callback = image_loader_callback,
+	                                .priv = "Loading image"};
+
+	img = image_loader_get_image(&callback, elevate, w, h);
+	if (!img)
+		show_load_error();
+
+	return img;
 }
 
 /*
@@ -451,7 +452,7 @@ gp_pixmap *load_resized_image(struct loader_params *params, gp_size w, gp_size h
 		return img;
 
 	/* Otherwise load image and resize it */
-	if ((img = load_image(1)) == NULL)
+	if ((img = load_image(1, w, h)) == NULL)
 		return NULL;
 
 	if (params->show_nn_first) {
@@ -464,8 +465,8 @@ gp_pixmap *load_resized_image(struct loader_params *params, gp_size w, gp_size h
 	}
 
 	/* Do low pass filter */
-	if (params->use_low_pass && params->zoom_rat < 1) {
-		float f = 1.00/params->zoom_rat;
+	if (params->use_low_pass && img->w > w) {
+		float f = 1.00 * img->w / w;
 		float sigma = sqrtf((f * f - 1))/2.5;
 
 		cpu_timer_start(&timer, "Blur");
@@ -737,7 +738,10 @@ static void *image_loader(void *ptr)
 {
 	struct loader_params *params = ptr;
 	struct cpu_timer sum_timer;
-	gp_pixmap *img, *orig_img, *pixmap = backend->pixmap;
+	gp_pixmap *img, *pixmap = backend->pixmap;
+	gp_progress_cb callback = {.callback = image_loader_callback,
+	                                .priv = "Loading image"};
+	gp_size w, h;
 
 	cpu_timer_start(&sum_timer, "sum");
 
@@ -753,12 +757,13 @@ static void *image_loader(void *ptr)
 	if (img)
 		goto update;
 
-	if ((orig_img = load_image(0)) == NULL) {
+	if (image_loader_get_size(&callback, &w, &h)) {
+		show_load_error();
 		loader_running = 0;
 		return NULL;
 	}
 
-	calc_img_size(params, orig_img->w, orig_img->h,
+	calc_img_size(params, w, h,
 	              gp_backend_w(backend), gp_backend_h(backend));
 
 	/*
@@ -768,12 +773,11 @@ static void *image_loader(void *ptr)
 	 * its size is a plain RGBA render, while the one below is drawn for
 	 * the display we actually have.
 	 */
-	if (params->img_w == orig_img->w && params->img_h == orig_img->h) {
-		img = orig_img;
-		goto update;
-	}
+	if (params->img_w == w && params->img_h == h)
+		img = load_image(0, w, h);
+	else
+		img = load_resized_image(params, params->img_w, params->img_h);
 
-	img = load_resized_image(params, params->img_w, params->img_h);
 	if (img == NULL) {
 		loader_running = 0;
 		return NULL;

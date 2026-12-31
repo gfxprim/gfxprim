@@ -12,6 +12,10 @@ struct image {
 	gp_pixmap *pixmap;
 	gp_storage *meta_data;
 
+	/* original image size, the pixmap may be smaller */
+	gp_size orig_w;
+	gp_size orig_h;
+
 	struct image *prev;
 	struct image *next;
 
@@ -142,8 +146,21 @@ static void add_img(struct image_cache *self, struct image *img, size_t size)
 		self->end = img;
 }
 
+static struct image *find_img(struct image_cache *self, const char *key)
+{
+	struct image *i;
+
+	for (i = self->root; i != NULL; i = i->next) {
+		if (!strcmp(key, i->path))
+			return i;
+	}
+
+	return NULL;
+}
+
 int image_cache_get(struct image_cache *self, gp_pixmap **img,
-		    gp_storage **meta_data, int elevate, const char *key)
+		    gp_storage **meta_data, gp_size *orig_w, gp_size *orig_h,
+		    int elevate, const char *key)
 {
 	struct image *i;
 
@@ -152,10 +169,7 @@ int image_cache_get(struct image_cache *self, gp_pixmap **img,
 
 	GP_DEBUG(2, "Looking for image '%s'", key);
 
-	for (i = self->root; i != NULL; i = i->next)
-		if (!strcmp(key, i->path))
-			break;
-
+	i = find_img(self, key);
 	if (i == NULL)
 		return 1;
 
@@ -176,6 +190,12 @@ int image_cache_get(struct image_cache *self, gp_pixmap **img,
 
 	if (meta_data)
 		*meta_data = i->meta_data;
+
+	if (orig_w)
+		*orig_w = i->orig_w;
+
+	if (orig_h)
+		*orig_h = i->orig_h;
 
 	return 0;
 }
@@ -267,12 +287,18 @@ static int assert_size(struct image_cache *self, size_t size)
 }
 
 int image_cache_put(struct image_cache *self, gp_pixmap *pixmap,
-                    gp_storage *meta_data, const char *key)
+                    gp_storage *meta_data, gp_size orig_w, gp_size orig_h,
+                    const char *key)
 {
+	struct image *old;
 	size_t size;
 
 	if (self == NULL)
 		return 1;
+
+	old = find_img(self, key);
+	if (old)
+		remove_img_free(self, old, image_size(old));
 
 	size = image_size2(pixmap, meta_data, key);
 
@@ -292,6 +318,8 @@ int image_cache_put(struct image_cache *self, gp_pixmap *pixmap,
 
 	img->pixmap = pixmap;
 	img->meta_data = meta_data;
+	img->orig_w = orig_w;
+	img->orig_h = orig_h;
 	img->elevated = 0;
 	strcpy(img->path, key);
 
