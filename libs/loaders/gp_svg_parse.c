@@ -117,7 +117,7 @@ static const gp_xml_names elems = GP_XML_NAMES(elem_names);
 static const uint8_t elem_types[] = {
 	[E_A] = SVG_NODE_G,
 	[E_CIRCLE] = SVG_NODE_CIRCLE,
-	[E_CLIPPATH] = SVG_NODE_DEFS,
+	[E_CLIPPATH] = SVG_NODE_CLIP,
 	[E_DEFS] = SVG_NODE_DEFS,
 	[E_ELLIPSE] = SVG_NODE_ELLIPSE,
 	[E_G] = SVG_NODE_G,
@@ -334,6 +334,13 @@ static int geometry_attr(struct svg_node *node,
 			return 1;
 		}
 		return 0;
+	case SVG_NODE_CLIP:
+		if (!name_is(name, "clipPathUnits"))
+			return 0;
+
+		if (!strcmp(val, "objectBoundingBox"))
+			node->flags |= SVG_F_CLIP_BBOX;
+		return 1;
 	default:
 		return 0;
 	}
@@ -359,6 +366,18 @@ static char *tmp_strndup(struct parser *p, const char *str, size_t len)
 static char *tmp_dup(struct parser *p, const gp_xml_val *val)
 {
 	return tmp_strndup(p, val->val_str, val->val_len);
+}
+
+/* The id from an url(#id), NULL if there is none */
+static const char *url_attr(struct parser *p, const char *val)
+{
+	const char *id;
+	size_t id_len;
+
+	if (!svg_parse_url(val, &id, &id_len) || !id_len)
+		return NULL;
+
+	return tmp_strndup(p, id, id_len);
 }
 
 static void parse_attrs(struct parser *p, struct svg_node *node, gp_xml_val *val,
@@ -395,11 +414,9 @@ static void parse_attrs(struct parser *p, struct svg_node *node, gp_xml_val *val
 		} else if (name_is(name, "href")) {
 			node->src->href = tmp_dup(p, val);
 		} else if (name_is(name, "mask")) {
-			const char *id;
-			size_t id_len;
-
-			if (svg_parse_url(v, &id, &id_len) && id_len)
-				node->src->mask_id = tmp_strndup(p, id, id_len);
+			node->src->mask_id = url_attr(p, v);
+		} else if (name_is(name, "clip-path")) {
+			node->src->clip_id = url_attr(p, v);
 		} else if (name_is(name, "filter")) {
 			if (!strncmp(v, "url(", 4))
 				node->flags |= SVG_F_FILTER;
@@ -545,6 +562,7 @@ static struct svg_node *parse_elem(struct parser *p, struct svg_node *parent,
 	case SVG_NODE_DEFS:
 	case SVG_NODE_SYMBOL:
 	case SVG_NODE_MASK:
+	case SVG_NODE_CLIP:
 	case SVG_NODE_LGRAD:
 	case SVG_NODE_RGRAD:
 		parse_children(p, node, val);
@@ -610,6 +628,12 @@ static void resolve_refs(struct parser *p, struct svg_node *node)
 			node->mask = gp_htable_get(p->ids, node->src->mask_id);
 			if (node->mask && node->mask->type != SVG_NODE_MASK)
 				node->mask = NULL;
+		}
+
+		if (node->src->clip_id) {
+			node->clip = gp_htable_get(p->ids, node->src->clip_id);
+			if (node->clip && node->clip->type != SVG_NODE_CLIP)
+				node->clip = NULL;
 		}
 
 		resolve_paint(p, &node->style.fill);
@@ -778,6 +802,7 @@ static void compact_refs(struct svg_node *node)
 	for (; node; node = node->next) {
 		node->ref = fwd(node->ref);
 		node->mask = fwd(node->mask);
+		node->clip = fwd(node->clip);
 
 		compact_paint(&node->style.fill);
 		compact_paint(&node->style.stroke);

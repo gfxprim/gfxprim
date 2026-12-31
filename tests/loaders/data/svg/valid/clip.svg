@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="16">
+<defs>
+<clipPath id="top"><rect x="0" y="0" width="48" height="8"/></clipPath>
+<clipPath id="bottom"><rect x="0" y="8" width="48" height="8"/></clipPath>
+<clipPath id="left" transform="translate(16)"><rect width="4" height="16"/></clipPath>
+<clipPath id="empty"/>
+<clipPath id="units" clipPathUnits="objectBoundingBox"><rect width="1" height="1"/></clipPath>
+</defs>
+<rect width="8" height="16" fill="#0000ff" clip-path="url(#bottom)"/>
+<rect width="8" height="16" fill="#ff0000" clip-path="url(#top)"/>
+<path d="M12 0V16" stroke="#0000ff" stroke-width="8" clip-path="url(#bottom)"/>
+<path d="M12 0V16" stroke="#ff0000" stroke-width="8" clip-path="url(#top)"/>
+<g clip-path="url(#top)"><rect x="16" width="8" height="16" fill="#ff0000" clip-path="url(#left)"/></g>
+<rect x="24" width="8" height="16" fill="#ff0000" clip-path="url(#empty)"/>
+<rect x="32" width="8" height="16" fill="#ff0000" clip-path="url(#units)"/>
+<rect x="40" width="8" height="16" fill="#ff0000" clip-path="url(#missing)"/>
+</svg>

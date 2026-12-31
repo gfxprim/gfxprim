@@ -1792,6 +1792,28 @@ static int test_mask(const char *path)
 	return CHECK_PIXELS(path, exp);
 }
 
+static int test_clip(const char *path)
+{
+	static const struct exp_px exp[] = {
+		/* Two clips with a common edge, a fill and a stroke */
+		{4, 7, C_RED},
+		{4, 8, C_BLUE},
+		{12, 7, C_RED},
+		{12, 8, C_BLUE},
+		/* A clip in a clipped group, only the common part is left */
+		{18, 4, C_RED},
+		{22, 4, C_NONE},
+		{18, 12, C_NONE},
+		/* An empty clip path hides the shape */
+		{28, 4, C_NONE},
+		/* Unsupported units and a missing clip path do not clip */
+		{36, 12, C_RED},
+		{44, 12, C_RED},
+	};
+
+	return CHECK_PIXELS(path, exp);
+}
+
 const struct tst_suite tst_suite = {
 	.suite_name = "svg",
 	.tests = {
@@ -2081,6 +2103,12 @@ const struct tst_suite tst_suite = {
 		 .tst_fn = test_mask,
 		 .res_path = "data/svg/valid/mask.svg",
 		 .data = "mask.svg",
+		 .flags = TST_TMPDIR | TST_CHECK_MALLOC},
+
+		{.name = "svg Clip path",
+		 .tst_fn = test_clip,
+		 .res_path = "data/svg/valid/clip.svg",
+		 .data = "clip.svg",
 		 .flags = TST_TMPDIR | TST_CHECK_MALLOC},
 
 		{.name = NULL},

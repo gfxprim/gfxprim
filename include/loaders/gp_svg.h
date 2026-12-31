@@ -24,9 +24,9 @@
  *  - basic text support with compiled-in fonts
  *
  * What is not implemented:
- *  - clip paths
  *  - masks
  *  - filters and the use element.
+ *  - a clip path is approximated by its bounding box
  *  - gradient is approximated by a single color
  *  - rendering is not anti-aliased.
  */

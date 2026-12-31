@@ -223,6 +223,7 @@ enum svg_node_type {
 	SVG_NODE_DEFS,
 	SVG_NODE_SYMBOL,
 	SVG_NODE_MASK,
+	SVG_NODE_CLIP,
 	/* Shapes */
 	SVG_NODE_PATH,
 	SVG_NODE_RECT,
@@ -287,6 +288,8 @@ enum svg_node_flags {
 	SVG_F_FILTER = (1<<4),
 	/* The mask_opacity of a <mask> has been computed */
 	SVG_F_MASK_DONE = (1<<5),
+	/* The clipPathUnits of a <clipPath> is objectBoundingBox */
+	SVG_F_CLIP_BBOX = (1<<6),
 };
 
 /*
@@ -309,6 +312,8 @@ struct svg_node_src {
 	const char *href;
 	/* The id from the mask attribute url(#id) */
 	const char *mask_id;
+	/* The id from the clip-path attribute url(#id) */
+	const char *clip_id;
 };
 
 struct svg_node {
@@ -337,6 +342,8 @@ struct svg_node {
 	struct svg_node *ref;
 	/* The <mask> the mask attribute resolved to */
 	struct svg_node *mask;
+	/* The <clipPath> the clip-path attribute resolved to */
+	struct svg_node *clip;
 
 	/*
 	 * Has to be the last member, a node in the compacted tree is allocated

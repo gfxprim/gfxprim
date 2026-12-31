@@ -62,12 +62,19 @@ struct cstyle {
 	uint8_t anchor;
 };
 
+/* A rectangle in pixels, x1 and y1 are the first ones outside of it */
+struct clip {
+	int x0, y0, x1, y1;
+};
+
 struct rstate {
 	/* The current transformation, user units to pixels */
 	struct svg_matrix ctm;
 	/* The viewport in user units, for percentages */
 	float vp_w;
 	float vp_h;
+	/* What may be drawn into, within the pixmap; not used for a bbox */
+	struct clip clip;
 	struct cstyle cs;
 };
 
@@ -677,11 +684,24 @@ static enum gp_line_join line_join(uint8_t join)
 	}
 }
 
+/*
+ * The part of the pixmap inside of the clip, the drawing has to be moved by
+ * minus clip x0 and y0.
+ */
+static gp_pixmap *clip_pixmap(const struct render_ctx *ctx, const struct clip *clip,
+                              gp_pixmap *sub)
+{
+	return gp_sub_pixmap(ctx->pixmap, sub, clip->x0, clip->y0,
+	                     clip->x1 - clip->x0, clip->y1 - clip->y0);
+}
+
 static void draw_shape(struct render_ctx *ctx, const struct svg_node *node,
                        const struct rstate *st)
 {
 	const struct cstyle *cs = &st->cs;
+	const struct clip *clip = &st->clip;
 	struct rgba color;
+	gp_pixmap sub;
 
 	if (build_shape(ctx, node, st))
 		return;
@@ -695,6 +715,8 @@ static void draw_shape(struct render_ctx *ctx, const struct svg_node *node,
 		return;
 	}
 
+	clip_pixmap(ctx, clip, &sub);
+
 	if (node->type != SVG_NODE_LINE &&
 	    paint_color(&cs->fill, cs, cs->fill_opacity, &color)) {
 		enum gp_fill_rule rule = GP_FILL_NONZERO;
@@ -703,7 +725,7 @@ static void draw_shape(struct render_ctx *ctx, const struct svg_node *node,
 		if (cs->fill_rule == SVG_FILL_EVENODD)
 			rule = GP_FILL_EVENODD;
 
-		gp_fill_path_raw(ctx->pixmap, 0, 0, ctx->path, rule,
+		gp_fill_path_raw(&sub, -clip->x0, -clip->y0, ctx->path, rule,
 		                 svg_pixel(ctx, &color, cs->opacity, thin));
 	}
 
@@ -744,7 +766,7 @@ static void draw_shape(struct render_ctx *ctx, const struct svg_node *node,
 				svg_ink(ctx->pixmap, &color, cs->opacity) :
 				svg_pixel(ctx, &color, cs->opacity, 1);
 
-			gp_stroke_path_raw(ctx->pixmap, 0, 0, ctx->path, r,
+			gp_stroke_path_raw(&sub, -clip->x0, -clip->y0, ctx->path, r,
 			                   line_cap(cs->linecap),
 			                   line_join(cs->linejoin), px);
 		}
@@ -781,6 +803,7 @@ static void draw_text(struct render_ctx *ctx, const struct svg_node *node,
 	const gp_font_face *font;
 	struct rgba color;
 	gp_text_flags align;
+	gp_pixmap sub;
 	float x, y, size, m, left;
 	int mul;
 
@@ -857,7 +880,8 @@ static void draw_text(struct render_ctx *ctx, const struct svg_node *node,
 	 * Solid, never patterned: half a glyph is not a lighter glyph.  This
 	 * is the one place that rounds a color rather than dithering it.
 	 */
-	gp_text(ctx->pixmap, &style, x, y,
+	gp_text(clip_pixmap(ctx, &st->clip, &sub), &style,
+	        (gp_coord)x - st->clip.x0, (gp_coord)y - st->clip.y0,
 	        align | GP_VALIGN_BASELINE | GP_TEXT_NOBG,
 	        svg_ink(ctx->pixmap, &color, cs->opacity), 0, node->text.str);
 }
@@ -1059,6 +1083,79 @@ static void render_children(struct render_ctx *ctx, struct svg_node *node,
 		render_node(ctx, child, st, depth + 1);
 }
 
+/*
+ * A pixel is inside when its center is, and a NaN ends up as min. A half goes
+ * the same way for both edges, so two clips that share an edge neither overlap
+ * nor leave a gap.
+ */
+static int clip_edge(float val, int min, int max)
+{
+	if (!(val > min))
+		return min;
+
+	if (val >= max)
+		return max;
+
+	return floorf(val + 0.5f);
+}
+
+/*
+ * Clips to a <clipPath> referenced by an element, st is the state of the
+ * element.
+ *
+ * A clip path is approximated by its bounding box. That is right for a
+ * rectangle that is not rotated, which is what most of them are, e.g. a chart
+ * that draws a line in two colors and clips each to its side of an axis. For
+ * any other shape too much is shown, but nothing is lost.
+ *
+ * The objectBoundingBox units would need a bounding box of what is clipped,
+ * such a clip path is ignored.
+ *
+ * Returns non-zero if there is nothing left to draw.
+ */
+static int enter_clip(struct render_ctx *ctx, struct rstate *st,
+                      struct svg_node *clip, unsigned int depth)
+{
+	struct render_ctx cctx = {
+		.path = ctx->path,
+		.points = ctx->points,
+		.visits = ctx->visits,
+		.limit_warned = ctx->limit_warned,
+		.bbox = 1,
+		.bbox_x0 = INFINITY, .bbox_y0 = INFINITY,
+		.bbox_x1 = -INFINITY, .bbox_y1 = -INFINITY,
+	};
+	struct rstate cst = *st;
+	struct clip *c = &st->clip;
+
+	if (clip->flags & SVG_F_CLIP_BBOX)
+		return 0;
+
+	/* A clip path does not inherit the style of what it clips */
+	cst.cs = initial_style;
+	compute_style(&cst, clip);
+
+	if (clip->transform)
+		cst.ctm = svg_matrix_mul(&cst.ctm, clip->transform);
+
+	render_children(&cctx, clip, &cst, depth);
+
+	ctx->points = cctx.points;
+	ctx->visits = cctx.visits;
+	ctx->limit_warned = cctx.limit_warned;
+
+	/* A clip path with nothing in it hides everything */
+	if (!(cctx.bbox_x0 <= cctx.bbox_x1))
+		return 1;
+
+	c->x0 = clip_edge(cctx.bbox_x0, c->x0, c->x1);
+	c->y0 = clip_edge(cctx.bbox_y0, c->y0, c->y1);
+	c->x1 = clip_edge(cctx.bbox_x1, c->x0, c->x1);
+	c->y1 = clip_edge(cctx.bbox_y1, c->y0, c->y1);
+
+	return c->x0 >= c->x1 || c->y0 >= c->y1;
+}
+
 /* The width or height of a viewport, a missing one is 100% */
 static float vp_len(const struct svg_len *len, int set, const struct rstate *st,
                     enum axis axis)
@@ -1136,6 +1233,7 @@ static void render_node(struct render_ctx *ctx, struct svg_node *node,
 	case SVG_NODE_DEFS:
 	case SVG_NODE_SYMBOL:
 	case SVG_NODE_MASK:
+	case SVG_NODE_CLIP:
 	case SVG_NODE_LGRAD:
 	case SVG_NODE_RGRAD:
 	case SVG_NODE_STOP:
@@ -1156,6 +1254,10 @@ static void render_node(struct render_ctx *ctx, struct svg_node *node,
 
 	if (node->transform)
 		st.ctm = svg_matrix_mul(&st.ctm, node->transform);
+
+	/* A document is measured, and so is a clip path, without clipping */
+	if (node->clip && !ctx->bbox && enter_clip(ctx, &st, node->clip, depth))
+		return;
 
 	node->rendering = 1;
 
@@ -1200,6 +1302,11 @@ static void render(struct render_ctx *ctx, gp_svg *self,
 		.vp_h = self->vp_h,
 		.cs = initial_style,
 	};
+
+	if (ctx->pixmap) {
+		st.clip.x1 = ctx->pixmap->w;
+		st.clip.y1 = ctx->pixmap->h;
+	}
 
 	render_node(ctx, self->root, &st, 0);
 }
