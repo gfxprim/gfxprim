@@ -358,6 +358,32 @@ gp_size gp_text_fit(gp_pixmap *pixmap, const gp_text_style *style,
                     gp_pixel fg_color, gp_pixel bg_color, const char *str);
 
 /**
+ * @brief Draws a string into a limited space.
+ *
+ * This is the same as gp_text_fit() only with a printf() like format and
+ * parameters.
+ *
+ * @param pixmap A pixmap to draw the glyph into.
+ * @param style A text font and style.
+ * @param x An x coordinate of the left side of the space for the text.
+ * @param y An y coordinate inside the pixmap.
+ * @param w A width of the space for the text in pixels.
+ * @param flags A combination of GP_ALIGN_*, GP_VALIGN_*, GP_TEXT_NOBG,
+ *              GP_TEXT_HALO and GP_TEXT_HALO_ONLY.
+ * @param fg_color Text color.
+ * @param bg_color Background color, also the halo color. Apart from the halo
+ *                 the background color is ignored for 1bpp font formats.
+ * @param fmt A printf like format.
+ * @param ... A printf like parameters.
+ *
+ * @return A width of the rendered text.
+ */
+gp_size gp_print_fit(gp_pixmap *pixmap, const gp_text_style *style,
+                     gp_coord x, gp_coord y, gp_size w, gp_text_flags flags,
+                     gp_pixel fg_color, gp_pixel bg_color, const char *fmt, ...)
+                     GP_FMT_PRINTF(9, 10);
+
+/**
  * @brief Clears a rectangle that would be used to draw text of size pixels.
  *
  * @param pixmap A pixmap to draw the glyph into.

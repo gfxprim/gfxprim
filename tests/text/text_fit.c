@@ -5,7 +5,7 @@
 
 /*
 
-  Tests for gp_text_fit_width() and gp_text_fit().
+  Tests for gp_text_fit_width(), gp_text_fit() and gp_print_fit().
 
  */
 
@@ -153,6 +153,59 @@ exit:
 	return fail ? TST_FAILED : TST_PASSED;
 }
 
+/*
+ * The gp_print_fit() has to draw the same as gp_text_fit() with the formatted
+ * text, both for a text that fits and for a shortened one.
+ */
+static int print_fit(void)
+{
+	static const int aligns[] = {GP_ALIGN_LEFT, GP_ALIGN_CENTER, GP_ALIGN_RIGHT};
+	const char *str = "jab -12 ba";
+	gp_pixmap *exp = gp_pixmap_alloc(100, 10, GP_PIXEL_RGB888);
+	gp_pixmap *res = gp_pixmap_alloc(100, 10, GP_PIXEL_RGB888);
+	unsigned int i;
+	gp_size w;
+	int fail = 0;
+
+	if (!exp || !res) {
+		tst_msg("Allocation failure");
+		fail++;
+		goto exit;
+	}
+
+	for (i = 0; i < GP_ARRAY_SIZE(aligns); i++) {
+		int flags = aligns[i] | GP_VALIGN_BELOW;
+
+		for (w = 24; w < 90; w++) {
+			gp_size exp_w, res_w;
+
+			gp_fill(exp, 0xffffff);
+			gp_fill(res, 0xffffff);
+
+			exp_w = gp_text_fit(exp, &bearing_font, 5, 0, w, flags,
+			                    0x000000, 0xffffff, str);
+			res_w = gp_print_fit(res, &bearing_font, 5, 0, w, flags,
+			                     0x000000, 0xffffff, "%s %i %s", "jab", -12, "ba");
+
+			if (exp_w != res_w || exp_w > w) {
+				tst_msg("Align %i width %u returned %u expected %u",
+				        aligns[i], w, res_w, exp_w);
+				fail++;
+			}
+
+			if (memcmp(exp->pixels, res->pixels, exp->bytes_per_row * exp->h)) {
+				tst_msg("Align %i width %u drawn differently", aligns[i], w);
+				fail++;
+			}
+		}
+	}
+
+exit:
+	gp_pixmap_free(exp);
+	gp_pixmap_free(res);
+	return fail ? TST_FAILED : TST_PASSED;
+}
+
 const struct tst_suite tst_suite = {
 	.suite_name = "Text fit testsuite",
 	.tests = {
@@ -162,6 +215,8 @@ const struct tst_suite tst_suite = {
 		 .tst_fn = text_fit_bearing},
 		{.name = "Text fit utf8",
 		 .tst_fn = text_fit_utf8},
+		{.name = "Print fit",
+		 .tst_fn = print_fit},
 		{}
 	}
 };

@@ -165,6 +165,26 @@ gp_size gp_text_fit(gp_pixmap *pixmap, const gp_text_style *style,
 	return gp_text_xxy(pixmap, style, x, x+w-1, y, flags, fg_color, bg_color, str);
 }
 
+gp_size gp_print_fit(gp_pixmap *pixmap, const gp_text_style *style,
+                     gp_coord x, gp_coord y, gp_size w, gp_text_flags flags,
+                     gp_pixel fg_color, gp_pixel bg_color, const char *fmt, ...)
+{
+	va_list va, vac;
+	int size;
+
+	va_start(va, fmt);
+	va_copy(vac, va);
+	size = vsnprintf(NULL, 0, fmt, va);
+	va_end(va);
+
+	char buf[size+1];
+
+	vsnprintf(buf, sizeof(buf), fmt, vac);
+	va_end(vac);
+
+	return gp_text_fit(pixmap, style, x, y, w, flags, fg_color, bg_color, buf);
+}
+
 void gp_text_clear(gp_pixmap *pixmap, const gp_text_style *style,
                   gp_coord x, gp_coord y, gp_text_flags flags,
 		  gp_pixel bg_color, gp_size size)

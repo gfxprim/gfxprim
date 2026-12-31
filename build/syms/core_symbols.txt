@@ -352,6 +352,7 @@ gp_polygon_th
 gp_polygon_th_raw
 gp_print
 gp_print_abort_info
+gp_print_fit
 gp_progress_cb_mp
 gp_putpixel
 gp_rect_xywh
