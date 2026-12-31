@@ -30,9 +30,9 @@ typedef struct gp_dir_entry {
 	/** @brief Length of the entry name. */
 	unsigned int name_len;
 	/** @brief Set if entry is a directory. */
-	int is_dir:1;
+	unsigned int is_dir:1;
 	/** @brief If set the entry is hidden from listing. */
-	int filtered:1;
+	unsigned int filtered:1;
 	/** @brief Entry name. */
 	char name[];
 } gp_dir_entry;

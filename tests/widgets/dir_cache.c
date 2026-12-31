@@ -73,11 +73,54 @@ exit:
 	return ret;
 }
 
+static int check_entries_filter(gp_dir_cache *cache, size_t expected)
+{
+	size_t entries = gp_dir_cache_entries_filter(cache);
+
+	if (entries == expected)
+		return 0;
+
+	tst_msg("Wrong number of not-filtered entries %zu expected %zu",
+	        entries, expected);
+
+	return 1;
+}
+
+/* Setting the filter to the same value again must not change the counter. */
+static int set_filter_twice(void)
+{
+	gp_dir_cache cache = {};
+	int ret = TST_FAILED;
+
+	if (add_entries(&cache))
+		goto exit;
+
+	gp_dir_cache_set_filter(&cache, 0, 1);
+	gp_dir_cache_set_filter(&cache, 0, 1);
+
+	if (check_entries_filter(&cache, ENTRIES - 1))
+		goto exit;
+
+	gp_dir_cache_set_filter(&cache, 0, 0);
+	gp_dir_cache_set_filter(&cache, 0, 0);
+
+	if (check_entries_filter(&cache, ENTRIES))
+		goto exit;
+
+	ret = TST_PASSED;
+exit:
+	gp_dir_cache_free_entries(&cache);
+	return ret;
+}
+
 const struct tst_suite tst_suite = {
 	.suite_name = "Dir cache testsuite",
 	.tests = {
 		{.name = "New entry is not filtered",
 		 .tst_fn = new_entry_filtered,
+		 .flags = TST_CHECK_MALLOC},
+		{.name = "Set filter twice",
+		 .tst_fn = set_filter_twice,
 		 .flags = TST_CHECK_MALLOC},
 		{},
 	}
