@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: GPL-2.1-or-later
+/*
+ * Copyright (C) 2027 Cyril Hrubis <metan@ucw.cz>
+ */
+
+#include <stdio.h>
+#include <sys/stat.h>
+#include <utils/gp_block_alloc.h>
+#include <widgets/gp_dir_cache.h>
+#include "tst_test.h"
+
+#define ENTRIES 10
+
+static int add_entries(gp_dir_cache *cache)
+{
+	char name[32];
+	int i;
+
+	for (i = 0; i < ENTRIES; i++) {
+		snprintf(name, sizeof(name), "file%i", i);
+
+		if (!gp_dir_cache_add_entry(cache, 0, name, S_IFREG, 0)) {
+			tst_msg("Allocation failure");
+			return 1;
+		}
+	}
+
+	return 0;
+}
+
+/*
+ * New entries must not be filtered.
+ *
+ * The allocator does not clear the memory, so make sure that it's reused from
+ * entries that were filtered.
+ */
+static int new_entry_filtered(void)
+{
+	gp_dir_cache cache = {};
+	int i, ret = TST_FAILED;
+
+	if (add_entries(&cache))
+		goto exit;
+
+	for (i = 0; i < ENTRIES; i++)
+		gp_dir_cache_set_filter(&cache, i, 1);
+
+	gp_bclear(&cache.allocator);
+	cache.used = 0;
+	cache.filtered = 0;
+
+	if (add_entries(&cache))
+		goto exit;
+
+	for (i = 0; i < ENTRIES; i++) {
+		if (gp_dir_cache_get(&cache, i)->filtered) {
+			tst_msg("New entry %i is filtered", i);
+			goto exit;
+		}
+
+		gp_dir_cache_set_filter(&cache, i, 0);
+	}
+
+	if (gp_dir_cache_entries_filter(&cache) != ENTRIES) {
+		tst_msg("Wrong number of not-filtered entries %zu expected %i",
+		        gp_dir_cache_entries_filter(&cache), ENTRIES);
+		goto exit;
+	}
+
+	ret = TST_PASSED;
+exit:
+	gp_dir_cache_free_entries(&cache);
+	return ret;
+}
+
+const struct tst_suite tst_suite = {
+	.suite_name = "Dir cache testsuite",
+	.tests = {
+		{.name = "New entry is not filtered",
+		 .tst_fn = new_entry_filtered,
+		 .flags = TST_CHECK_MALLOC},
+		{},
+	}
+};

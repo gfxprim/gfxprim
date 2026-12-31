@@ -21,3 +21,4 @@ dialog_file
 focus
 graph
 log
+dir_cache

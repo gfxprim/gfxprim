@@ -56,6 +56,7 @@ gp_dir_entry *gp_dir_cache_add_entry(gp_dir_cache *self, size_t size,
 
 	entry->size = size;
 	entry->is_dir = is_dir;
+	entry->filtered = 0;
 	entry->name_len = name_len;
 	entry->mtime = mtime;
 	sprintf(entry->name, "%s%s", name, is_dir ? "/" : "");
