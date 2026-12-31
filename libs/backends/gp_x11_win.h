@@ -62,6 +62,10 @@ static void win_list_add(struct x11_win *win)
 {
 	win->next = win_list;
 	win->prev = NULL;
+
+	if (win_list)
+		win_list->prev = win;
+
 	win_list = win;
 }
 
