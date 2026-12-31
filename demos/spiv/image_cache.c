@@ -76,7 +76,7 @@ static size_t image_size2(gp_pixmap *pixmap, gp_storage *meta_data,
 
 static size_t image_size(struct image *img)
 {
-	return image_size2(img->pixmap, NULL, img->path);
+	return image_size2(img->pixmap, img->meta_data, img->path);
 }
 
 struct image_cache *image_cache_create(unsigned int max_size_kbytes)
