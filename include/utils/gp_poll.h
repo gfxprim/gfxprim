@@ -48,6 +48,8 @@ typedef struct gp_poll {
 	gp_dlist fds;
 	/** An epoll file decriptor */
 	int ep_fd;
+	/** Events processed by gp_poll_wait(), NULL otherwise. Do not touch! */
+	struct gp_poll_batch *batch;
 } gp_poll;
 
 /**
@@ -115,6 +117,9 @@ int gp_poll_add(gp_poll *self, gp_fd *fd);
 
 /**
  * @brief Removes a file descriptor.
+ *
+ * It's safe to remove any fd from the gp_fd::event callback, including the one
+ * the callback was called for, and to free the gp_fd after this call.
  *
  * @param self The poll struct.
  * @param fd File descriptor to be removed.

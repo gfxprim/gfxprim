@@ -12,6 +12,17 @@
 #include <core/gp_debug.h>
 #include <utils/gp_poll.h>
 
+/*
+ * Events that are being processed by gp_poll_wait().
+ *
+ * There is more than one if gp_poll_wait() was called from a callback.
+ */
+struct gp_poll_batch {
+	struct epoll_event events[16];
+	int cnt;
+	struct gp_poll_batch *prev;
+};
+
 void gp_poll_clear(gp_poll *self)
 {
 	GP_DEBUG(2, "Clearing all fds");
@@ -47,6 +58,20 @@ int gp_poll_add(gp_poll *self, gp_fd *fd)
 	return 0;
 }
 
+/* Makes sure that the callback is not called for a removed fd */
+static void batch_rem(gp_poll *self, gp_fd *fd)
+{
+	struct gp_poll_batch *batch;
+	int i;
+
+	for (batch = self->batch; batch; batch = batch->prev) {
+		for (i = 0; i < batch->cnt; i++) {
+			if (batch->events[i].data.ptr == fd)
+				batch->events[i].data.ptr = NULL;
+		}
+	}
+}
+
 int gp_poll_rem(gp_poll *self, gp_fd *fd)
 {
 	GP_DEBUG(2, "Removing fd %i event %p priv %p", fd->fd, fd->event, fd->priv);
@@ -57,6 +82,8 @@ int gp_poll_rem(gp_poll *self, gp_fd *fd)
 	};
 
 	epoll_ctl(self->ep_fd, EPOLL_CTL_DEL, fd->fd, &ev);
+
+	batch_rem(self, fd);
 
 	gp_dlist_rem(&self->fds, &fd->lhead);
 
@@ -110,26 +137,40 @@ gp_fd *gp_poll_rem_by_fd(gp_poll *self, int fd)
 
 int gp_poll_wait(gp_poll *self, int timeout_ms)
 {
-	struct epoll_event events[16];
-	int nfds, i;
+	struct gp_poll_batch batch = {.prev = self->batch};
+	int i, ret = 0;
 
-	nfds = epoll_wait(self->ep_fd, events, GP_ARRAY_SIZE(events), timeout_ms);
-	for (i = 0; i < nfds; i++) {
-		gp_fd *fd = events[i].data.ptr;
+	batch.cnt = epoll_wait(self->ep_fd, batch.events,
+	                       GP_ARRAY_SIZE(batch.events), timeout_ms);
 
-		fd->revents = events[i].events;
+	self->batch = &batch;
+
+	for (i = 0; i < batch.cnt; i++) {
+		gp_fd *fd = batch.events[i].data.ptr;
+
+		/* Removed by one of the previous callbacks */
+		if (!fd)
+			continue;
+
+		fd->revents = batch.events[i].events;
 
 		switch (fd->event(fd)) {
-		case 0:
+		case GP_POLL_RET_OK:
 		break;
 		case GP_POLL_RET_REM:
-			gp_poll_rem(self, fd);
+			/* May have been removed by the callback already */
+			if (batch.events[i].data.ptr)
+				gp_poll_rem(self, fd);
 		break;
 		default:
-			GP_WARN("Invalid event() callback return value fd=%i!", fd->fd);
-			return -1;
+			GP_WARN("Invalid event() callback return value!");
+			ret = -1;
+			goto exit;
 		}
 	}
 
-	return 0;
+exit:
+	self->batch = batch.prev;
+
+	return ret;
 }
