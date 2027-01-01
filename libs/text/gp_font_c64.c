@@ -292,6 +292,9 @@ static uint8_t font_glyphs[] = {
 	/* '~' mono */
 	 6,  2,  0,  7,  8,
 	0x6c, 0xd8, 0x00,
+	/* 0x2026 '…' mono */
+	 7,  2,  0,  2,  8,
+	0x92, 0x92, 0x00,
 	/* '!' bold-mono */
 	 3,  7,  2,  7,  8,
 	0xe0, 0xe0, 0xe0, 0xe0, 0x00, 0x00, 0xe0,
@@ -574,6 +577,9 @@ static uint8_t font_glyphs[] = {
 	/* '~' bold-mono */
 	 7,  2,  0,  7,  8,
 	0x7e, 0xfc, 0x00,
+	/* 0x2026 '…' bold-mono */
+	 8,  2,  0,  2,  8,
+	0xdb, 0xdb, 0x00,
 };
 
 static gp_glyph_offset font_offsets[] = {
@@ -591,19 +597,33 @@ static gp_glyph_offset font_offsets[] = {
 	    0x03f8,     0x0404,     0x0410,     0x041c,     0x0428,     0x0434,     0x0440, GP_NOGLYPH,
 };
 
+static gp_glyph_offset font_punctuation_offsets[] = {
+	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
+	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,     0x0448, GP_NOGLYPH,
+	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
+	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
+};
+
 static gp_glyph_offset font_bold_mono_offsets[] = {
-	    0x0000,     0x0448,     0x0454,     0x045c,     0x0470,     0x047c,     0x0488,     0x0494,
-	    0x049c,     0x04a8,     0x04b4,     0x04c4,     0x04d0,     0x04d8,     0x04e0,     0x04e8,
-	    0x04f4,     0x0500,     0x050c,     0x0518,     0x0524,     0x0530,     0x053c,     0x0548,
-	    0x0554,     0x0560,     0x056c,     0x0578,     0x0584,     0x0590,     0x0598,     0x05a4,
-	    0x05b0,     0x05bc,     0x05c8,     0x05d4,     0x05e0,     0x05ec,     0x05f8,     0x0604,
-	    0x0610,     0x061c,     0x0628,     0x0634,     0x0640,     0x064c,     0x0658,     0x0664,
-	    0x0670,     0x067c,     0x0688,     0x0694,     0x06a0,     0x06ac,     0x06b8,     0x06c4,
-	    0x06d0,     0x06dc,     0x06e8,     0x06f4,     0x0700,     0x070c,     0x0718,     0x0720,
-	    0x0728,     0x0730,     0x073c,     0x0748,     0x0754,     0x0760,     0x076c,     0x0778,
-	    0x0784,     0x0790,     0x079c,     0x07a8,     0x07b4,     0x07c0,     0x07cc,     0x07d8,
-	    0x07e4,     0x07f0,     0x07fc,     0x0808,     0x0814,     0x0820,     0x082c,     0x0838,
-	    0x0844,     0x0850,     0x085c,     0x0868,     0x0874,     0x0880,     0x088c, GP_NOGLYPH,
+	    0x0000,     0x0450,     0x045c,     0x0464,     0x0478,     0x0484,     0x0490,     0x049c,
+	    0x04a4,     0x04b0,     0x04bc,     0x04cc,     0x04d8,     0x04e0,     0x04e8,     0x04f0,
+	    0x04fc,     0x0508,     0x0514,     0x0520,     0x052c,     0x0538,     0x0544,     0x0550,
+	    0x055c,     0x0568,     0x0574,     0x0580,     0x058c,     0x0598,     0x05a0,     0x05ac,
+	    0x05b8,     0x05c4,     0x05d0,     0x05dc,     0x05e8,     0x05f4,     0x0600,     0x060c,
+	    0x0618,     0x0624,     0x0630,     0x063c,     0x0648,     0x0654,     0x0660,     0x066c,
+	    0x0678,     0x0684,     0x0690,     0x069c,     0x06a8,     0x06b4,     0x06c0,     0x06cc,
+	    0x06d8,     0x06e4,     0x06f0,     0x06fc,     0x0708,     0x0714,     0x0720,     0x0728,
+	    0x0730,     0x0738,     0x0744,     0x0750,     0x075c,     0x0768,     0x0774,     0x0780,
+	    0x078c,     0x0798,     0x07a4,     0x07b0,     0x07bc,     0x07c8,     0x07d4,     0x07e0,
+	    0x07ec,     0x07f8,     0x0804,     0x0810,     0x081c,     0x0828,     0x0834,     0x0840,
+	    0x084c,     0x0858,     0x0864,     0x0870,     0x087c,     0x0888,     0x0894, GP_NOGLYPH,
+};
+
+static gp_glyph_offset font_bold_mono_punctuation_offsets[] = {
+	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
+	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,     0x089c, GP_NOGLYPH,
+	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
+	GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
 };
 
 static struct gp_font_face font = {
@@ -623,13 +643,19 @@ static struct gp_font_face font = {
 	.strike_thickness = 1,
 	.overline_thickness = 1,
 	.glyph_bitmap_format = GP_FONT_BITMAP_1BPP,
-	.glyph_tables = 1,
+	.glyph_tables = 2,
 	.glyphs = {
 		{
 			.glyphs = font_glyphs,
 			.offsets = font_offsets,
 			.min_glyph = 0x0020,
 			.max_glyph = 0x007f,
+		},
+		{
+			.glyphs = font_glyphs,
+			.offsets = font_punctuation_offsets,
+			.min_glyph = 0x2018,
+			.max_glyph = 0x2037,
 		},
 	}
 };
@@ -651,7 +677,7 @@ static struct gp_font_face font_bold_mono = {
 	.strike_thickness = 1,
 	.overline_thickness = 1,
 	.glyph_bitmap_format = GP_FONT_BITMAP_1BPP,
-	.glyph_tables = 1,
+	.glyph_tables = 2,
 	.glyphs = {
 		{
 			.glyphs = font_glyphs,
@@ -659,12 +685,18 @@ static struct gp_font_face font_bold_mono = {
 			.min_glyph = 0x0020,
 			.max_glyph = 0x007f,
 		},
+		{
+			.glyphs = font_glyphs,
+			.offsets = font_bold_mono_punctuation_offsets,
+			.min_glyph = 0x2018,
+			.max_glyph = 0x2037,
+		},
 	}
 };
 
 const gp_font_family __attribute__((visibility ("hidden"))) font_family_c64 = {
 	.family_name = "c64",
-	.ucode_blocks = GP_UCODE_LATIN_BASIC,
+	.ucode_blocks = GP_UCODE_LATIN_BASIC | GP_UCODE_PUNCTUATION,
 	.fonts = {
 		&font,
 		&font_bold_mono,

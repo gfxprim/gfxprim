@@ -257,7 +257,6 @@ static uint8_t font_glyphs[] = {
 	 5,  3,  0,  7,  6,
 	0x20, 0x50, 0x88,
 	/* '_' mono | bold-mono */
-	/* 0x2026 '…' bold-mono */
 	 6,  1,  0,  1,  6,
 	0xfc, 0x00, 0x00,
 	/* '`' mono */
@@ -1437,7 +1436,7 @@ static uint8_t font_glyphs[] = {
 	/* 0x2025 '‥' mono */
 	 3,  1,  1,  1,  6,
 	0xa0, 0x00, 0x00,
-	/* 0x2026 '…' mono */
+	/* 0x2026 '…' mono | bold-mono */
 	 5,  1,  0,  1,  6,
 	0xa8, 0x00, 0x00,
 	/* 0x2027 '‧' mono */
@@ -5309,7 +5308,7 @@ static gp_glyph_offset font_bold_mono_cyrilic_offsets[] = {
 
 static gp_glyph_offset font_bold_mono_punctuation_offsets[] = {
 	    0x4098,     0x2a54,     0x40a0,     0x40a8,     0x40b0,     0x2a1c,     0x40b8,     0x40c0,
-	    0x0000, GP_NOGLYPH,     0x40c8,     0x40d0,     0x2a9c,     0x40dc,     0x02d8,     0x008c,
+	    0x0000, GP_NOGLYPH,     0x40c8,     0x40d0,     0x2a9c,     0x40dc,     0x1760,     0x008c,
 	    0x0000, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH, GP_NOGLYPH,
 	    0x40e4,     0x40f0,     0x40fc,     0x4104,     0x410c,     0x4114,     0x411c,     0x4124,
 };
