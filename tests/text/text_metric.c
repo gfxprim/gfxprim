@@ -596,6 +596,31 @@ static int line_gap_scales(void)
 	return failed ? TST_FAILED : TST_PASSED;
 }
 
+/* An emoji made of several characters is drawn as its visible parts */
+static int invisible_characters(void)
+{
+	static const uint32_t chars[] = {
+		0x200b, 0x200d, 0x2060, 0xfe0f, 0xfeff, 0x1f3fb, 0xe0020,
+	};
+	const gp_font_face *font = gp_font_family_face_lookup(gp_font_family_lookup(NULL), 0);
+	unsigned int i;
+
+	for (i = 0; i < GP_ARRAY_SIZE(chars); i++) {
+		if (gp_glyph_get(font, chars[i]) != gp_no_glyph) {
+			tst_msg("Character U+%04X has a glyph", chars[i]);
+			return TST_FAILED;
+		}
+	}
+
+	/* What is only missing is still marked */
+	if (gp_glyph_get(font, 0x4e00) != gp_glyph_get(font, '?')) {
+		tst_msg("A missing glyph is not a question mark");
+		return TST_FAILED;
+	}
+
+	return TST_PASSED;
+}
+
 const struct tst_suite tst_suite = {
 	.suite_name = "Text metric testsuite",
 	.tests = {
@@ -604,6 +629,9 @@ const struct tst_suite tst_suite = {
 
 		{.name = "advance of one glyph",
 		 .tst_fn = advance_single_glyph},
+
+		{.name = "invisible characters",
+		 .tst_fn = invisible_characters},
 
 		{.name = "spaces have no box",
 		 .tst_fn = spaces_have_no_box},

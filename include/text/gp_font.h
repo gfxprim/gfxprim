@@ -705,6 +705,9 @@ extern gp_glyph *gp_no_glyph;
  * and if the font does not have it either an empty glyph with zero size and
  * advance.
  *
+ * An invisible character that only affects the characters around it, e.g. a
+ * zero width joiner or a variation selector, is the empty glyph as well.
+ *
  * @param font A font face.
  * @param ch An unicode glyph.
  *

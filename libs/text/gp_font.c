@@ -65,12 +65,35 @@ static gp_glyph *get_fallback(const gp_font_face *font, uint32_t ch)
 
 gp_glyph *gp_no_glyph = &(gp_glyph){};
 
+/*
+ * Characters that only tell how to draw the ones around them, unicode asks
+ * for these to be invisible in a font that does not support them.
+ */
+static int is_ignorable(uint32_t ch)
+{
+	switch (ch) {
+	case 0x200b ... 0x200f: /* Zero width space, joiners, direction marks */
+	case 0x202a ... 0x202e: /* Direction embedding */
+	case 0x2060 ... 0x206f: /* Word joiner, invisible operators, isolates */
+	case 0xfe00 ... 0xfe0f: /* Variation selectors */
+	case 0xfeff: /* Zero width no-break space, byte order mark */
+	case 0x1f3fb ... 0x1f3ff: /* Emoji skin tones */
+	case 0xe0000 ... 0xe0fff: /* Tags, more variation selectors */
+		return 1;
+	default:
+		return 0;
+	}
+}
+
 gp_glyph *gp_glyph_get(const gp_font_face *font, uint32_t ch)
 {
 	gp_glyph *glyph = glyph_get(font, ch);
 
 	if (!glyph && font->ops && font->ops->glyph_load)
 		glyph = font->ops->glyph_load(font, ch);
+
+	if (!glyph && is_ignorable(ch))
+		return gp_no_glyph;
 
 	if (!glyph && ch > 0x7f)
 		glyph = get_fallback(font, ch);
